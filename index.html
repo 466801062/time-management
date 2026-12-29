@@ -413,7 +413,6 @@ textarea{resize:vertical;min-height:80px;line-height:1.6;}
           <div class="sub" id="todayLabel"></div>
         </div>
         <div class="topbar-actions">
-          <span id="syncPill" class="sync-pill syncing"><span class="sync-dot"></span><span id="syncPillText">正在连接云端…</span></span>
           <button class="btn primary" id="btnNewGoal" style="display:none;">＋ 新建事务</button>
           <button class="btn" id="btnTodayCheckin" style="display:none;">看今日已打卡</button>
           <button class="btn success" id="btnToggleCompleted" style="display:none;">看打卡情况</button>
@@ -2085,24 +2084,27 @@ $('#btnClearAll').addEventListener('click', () => {
    11. 云同步逻辑（Supabase app_sync）
    ========================================================= */
 function setSyncStatus(text, cls){
+  // 顶部胶囊已删除：为空时不报错
   const pill = $('#syncPill');
   const pillText = $('#syncPillText');
+  if (pill) pill.className = 'sync-pill ' + (cls || '');
+  if (pillText) pillText.textContent = text;
+
+  // 「我的」页签里的同步状态标签
   const st = $('#syncStatusText');
-  if(pill) pill.className = 'sync-pill ' + (cls || '');
-  if(pillText) pillText.textContent = text;
-  if(st) st.textContent = text;
-  if(lastSyncAt) updateSyncUI();
+  if (st) st.textContent = text;
+
+  if (lastSyncAt) updateSyncUI();
 }
 
 function updateSyncUI(){
   const lt = $('#syncLastTime');
   const appIdEl = $('#syncAppId');
   const devEl = $('#syncDeviceName');
-  const st = $('#syncStatusText');
-  if(lt) lt.textContent = lastSyncAt ? fmtTs(lastSyncAt) : '尚未同步';
-  if(appIdEl) appIdEl.textContent = APP_ID;
-  if(devEl) devEl.textContent = DEVICE_NAME;
-  if(st && !st.textContent.trim()) st.textContent = '等待同步…';
+
+  if (lt) lt.textContent = lastSyncAt ? fmtTs(lastSyncAt) : '尚未同步';
+  if (appIdEl) appIdEl.textContent = APP_ID;
+  if (devEl) devEl.textContent = DEVICE_NAME;
 }
 
 function schedulePush(){
