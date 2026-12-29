@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>四象限时间管理台</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 :root{
   --bg:#f1f3f9; --card:#fff; --text:#1e293b; --muted:#64748b; --line:#e2e8f0;
@@ -59,7 +62,7 @@ body{
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px;}
 .topbar h1{font-size:26px;font-weight:800;margin:0;letter-spacing:.5px;}
 .topbar .sub{color:var(--muted);font-size:14px;margin-top:2px;}
-.topbar-actions{display:flex;gap:10px;flex-wrap:wrap;}
+.topbar-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
 
 .mobile-toggle{display:none;}
 @media(max-width:820px){
@@ -104,6 +107,16 @@ body{
 .tab-panel{display:none;}
 .tab-panel.active{display:block;animation:fade .18s ease;}
 @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+
+/* 同步状态胶囊 */
+.sync-pill{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:99px;
+  font-size:12.5px;font-weight:700;border:1px solid var(--line);background:#fff;color:#64748b;
+}
+.sync-pill.online{background:#dcfce7;color:#166534;border-color:#bbf7d0;}
+.sync-pill.syncing{background:#e0f2fe;color:#0369a1;border-color:#bae6fd;}
+.sync-pill.offline{background:#fee2e2;color:#b91c1c;border-color:#fecaca;}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;}
 
 /* 页签说明卡片 */
 .page-intro{background:#f8fafc; border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin-bottom:20px; box-shadow:0 1px 3px rgba(0,0,0,0.02);}
@@ -326,6 +339,14 @@ textarea{resize:vertical;min-height:80px;line-height:1.6;}
 .step .n{flex:none;width:24px;height:24px;border-radius:50%;background:#eef2ff;color:var(--primary);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px;}
 .step .c{flex:1;font-size:14.5px;line-height:1.6;}
 
+/* 同步信息卡 */
+.sync-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;}
+@media(max-width:680px){.sync-grid{grid-template-columns:1fr;}}
+.sync-meta-box{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:12px 14px;}
+.sync-meta-box .k{font-size:12px;color:var(--muted);font-weight:700;}
+.sync-meta-box .v{font-size:13.5px;font-weight:700;color:var(--text);word-break:break-all;margin-top:2px;}
+.code-box{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:12px 14px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.6;overflow-x:auto;margin:10px 0;}
+
 /* 通用弹窗 */
 #modalRoot{display:none;}
 #modalRoot.open{display:block;}
@@ -392,6 +413,7 @@ textarea{resize:vertical;min-height:80px;line-height:1.6;}
           <div class="sub" id="todayLabel"></div>
         </div>
         <div class="topbar-actions">
+          <span id="syncPill" class="sync-pill syncing"><span class="sync-dot"></span><span id="syncPillText">正在连接云端…</span></span>
           <button class="btn primary" id="btnNewGoal" style="display:none;">＋ 新建事务</button>
           <button class="btn" id="btnTodayCheckin" style="display:none;">看今日已打卡</button>
           <button class="btn success" id="btnToggleCompleted" style="display:none;">看打卡情况</button>
@@ -506,10 +528,66 @@ textarea{resize:vertical;min-height:80px;line-height:1.6;}
       <!-- ========== 5. 我的 ========== -->
       <section class="tab-panel" id="panel-mine">
         <div class="page-intro">
-          <h3>👤 我的 · 数据管理</h3>
-          <p>您的所有数据均保存在本地浏览器中，不会上传到任何服务器。建议定期备份数据以防丢失。</p>
+          <h3>👤 我的 · 数据管理与云同步</h3>
+          <p>本工具采用<b>本地优先（localStorage 秒开）+ Supabase 云端同步</b>架构。断网时数据立即保存在本机浏览器；联网后自动同步到云端，手机、Pad 与电脑打开同一地址即可自动互通。</p>
         </div>
-        
+
+        <!-- 云同步状态与说明 -->
+        <div class="guide" id="syncGuide">
+          <h3>☁️ 云同步状态</h3>
+          <p class="lead">当前页面的同步状态、标识与操作。多设备同时打开时，任意一端修改都会通过 Realtime 实时推送。</p>
+
+          <div class="sync-grid">
+            <div class="sync-meta-box">
+              <div class="k">当前同步状态</div>
+              <div class="v" id="syncStatusText">正在连接云端…</div>
+            </div>
+            <div class="sync-meta-box">
+              <div class="k">最近同步时间</div>
+              <div class="v" id="syncLastTime">—</div>
+            </div>
+            <div class="sync-meta-box">
+              <div class="k">当前工具标识 APP_ID（多页面共用 API 时用于区分）</div>
+              <div class="v" id="syncAppId">—</div>
+            </div>
+            <div class="sync-meta-box">
+              <div class="k">当前设备标识</div>
+              <div class="v" id="syncDeviceName">—</div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+            <button class="btn primary sm" id="btnSyncNow">🔄 立即拉取云端</button>
+            <button class="btn ghost sm" id="btnPushCloud">☁️ 立即上传本地</button>
+          </div>
+
+          <h3 style="margin-top:12px;">📖 同步使用说明</h3>
+          <div class="step">
+            <div class="n">1</div>
+            <div class="c"><b>安装为 App（PWA）</b>：手机 / Pad 浏览器打开本页面 → 菜单选择「添加到主屏幕 / 安装应用」，即可像原生 App 一样独立窗口运行。</div>
+          </div>
+          <div class="step">
+            <div class="n">2</div>
+            <div class="c"><b>自动同步</b>：新增、编辑、打卡、删除、复述确认后，前端自动防抖上传到 Supabase 的 <code>app_sync</code> 表（按 <code>app_id</code> 存整份 JSON），另一端实时刷新；若另一端当时离线，下次打开会先拉取云端最新数据。</div>
+          </div>
+          <div class="step">
+            <div class="n">3</div>
+            <div class="c"><b>离线优先</b>：断网时照常使用，数据先写本地 <code>localStorage</code>；网络恢复后自动补推。页面顶部也会显示当前在线 / 离线 / 已同步状态。</div>
+          </div>
+          <div class="step">
+            <div class="n">4</div>
+            <div class="c"><b>多个 index.html 共用同一个 API</b>：同一个 Supabase 项目的 URL 和 Publishable Key 可以被任意多个静态页面复用。每个页面只需设置不同的 <code>APP_ID</code>（例如 <code>quadrant</code>、<code>memo</code>、<code>habits</code>）即可隔离数据；若多个页面设置相同的 <code>APP_ID</code>，它们就会共享同一份数据并实时互通。</div>
+          </div>
+          <div class="code-box">&lt;!-- 每个 index.html 只需改这一个标识 --&gt;
+const SUPABASE_URL = "https://qhlnojvdpcecjatkcvgo.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_w3laWfnjy1gl1hrSuSZnpw_w0OFLPc6";
+const APP_ID = "wsl_manager_v23_quadrant"; // 换页面时改成别的工具名</div>
+          <div class="step">
+            <div class="n">5</div>
+            <div class="c"><b>冲突与覆盖说明</b>：同一 <code>APP_ID</code> 下以最后修改时间为准（LWW），并实时同步到其他设备。重要数据仍建议定期使用下方「导出 JSON 备份」留档。</div>
+          </div>
+        </div>
+
         <div class="guide">
           <h3>💾 数据备份与恢复</h3>
           <div class="dm-grid">
@@ -529,7 +607,7 @@ textarea{resize:vertical;min-height:80px;line-height:1.6;}
             <div class="dm-card">
               <div class="dm-icon">🗑️</div>
               <div class="dm-title">清空全部数据</div>
-              <div class="dm-desc">删除本机保存的所有数据。此操作不可撤销。</div>
+              <div class="dm-desc">删除当前工具的本地数据并同步清空云端。此操作不可撤销。</div>
               <button class="btn danger sm" id="btnClearAll">清空全部数据</button>
             </div>
           </div>
@@ -542,9 +620,43 @@ textarea{resize:vertical;min-height:80px;line-height:1.6;}
 
 <div id="modalRoot"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* =========================================================
-   基础工具
+   0. Supabase 通用同步配置（多个 index.html 共用同一个项目 API）
+   ========================================================= */
+const SUPABASE_URL = "https://qhlnojvdpcecjatkcvgo.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_w3laWfnjy1gl1hrSuSZnpw_w0OFLPc6";
+// 关键：多工具共用 API 时，每个 html 用不同 APP_ID 隔离；相同则共享数据
+const APP_ID = "wsl_manager_v23_quadrant";
+
+let sb = null;
+try {
+  if (window.supabase && typeof window.supabase.createClient === "function") {
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+} catch (e) {
+  console.warn("Supabase 初始化失败", e);
+}
+
+const DEVICE_ID_KEY = "wsl_device_id";
+const DEVICE_NAME = (() => {
+  let id = localStorage.getItem(DEVICE_ID_KEY);
+  if (!id) {
+    id = "dev-" + Math.random().toString(36).slice(2, 8);
+    localStorage.setItem(DEVICE_ID_KEY, id);
+  }
+  const ua = navigator.userAgent || "";
+  let os = "Web";
+  if (/iPad|iPhone|iPod/.test(ua)) os = "iOS";
+  else if (/Android/.test(ua)) os = "Android";
+  else if (/Mac/.test(ua)) os = "Mac";
+  else if (/Windows/.test(ua)) os = "Windows";
+  return `${os}-${id}`;
+})();
+
+/* =========================================================
+   1. 基础工具
    ========================================================= */
 const $  = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
@@ -563,7 +675,7 @@ function daysBetween(a,b){ return Math.round((parseDate(b)-parseDate(a))/8640000
 function addDays(s,n){ const d = parseDate(s); d.setDate(d.getDate()+n); return fmtDate(d); }
 function isValidDate(s){ return /^\d{4}-\d{2}-\d{2}$/.test(String(s||'')); }
 function round2(n){ return Math.round((Number(n)+Number.EPSILON)*100)/100; }
-function fmtNum(n){ const r = round2(Number(n)||0); return Number.isInteger(r) ? String(r) : String(r); }
+function fmtNum(n){ const r = round2(Number(n)||0); return String(r); }
 function fmtTs(ts){
   if(!ts) return '';
   const d = new Date(ts);
@@ -588,7 +700,7 @@ function dayOfYear(d){
 }
 
 /* =========================================================
-   常量与状态
+   2. 常量与状态
    ========================================================= */
 const CATS = [
   { id:'work',    name:'工作', color:'#4f46e5', icon:'💼' },
@@ -609,7 +721,6 @@ const CAT_MAP = Object.fromEntries(CATS.map(c => [c.id, c]));
 const PALETTE = ['#ef4444','#10b981','#f59e0b','#64748b','#0ea5e9','#8b5cf6','#ec4899','#14b8a6'];
 const RECALL_INTERVALS = [1, 2, 4, 7, 15, 30];
 
-/* 四象限信息 */
 const QUAD_INFO = {
   q1: { short:'Q1', name:'重要紧急',   color:'#ef4444' },
   q2: { short:'Q2', name:'重要不紧急', color:'#10b981' },
@@ -618,7 +729,6 @@ const QUAD_INFO = {
 };
 const QUAD_ORDER = ['q1','q2','q3','q4'];
 
-/* 每日激励语（按日期轮换） */
 const QUOTES = [
   '每一个不曾起舞的日子，都是对生命的辜负。',
   '不积跬步，无以至千里；不积小流，无以成江海。',
@@ -644,7 +754,7 @@ const PAGE_TITLES = {
   mine:    '👤 我的',
 };
 
-const KEY = 'wsl_manager_v23_quadrant'; 
+const KEY = 'wsl_manager_v23_quadrant';
 const SIDEBAR_KEY = 'wsl_sidebar_collapsed';
 let state = loadState();
 let expandedGroups = new Set();
@@ -652,14 +762,18 @@ let showChart = false;
 let taskFilterQuadrant = 'all';
 let recallFilterQuadrant = 'all';
 let kanbanFilterQuadrant = 'all';
-let expandedLogWeeks = new Set(); 
-
+let expandedLogWeeks = new Set();
 let kanbanCollapsed = { todo: true, doing: true, done: true, expired: true };
 let todayView = 'matrix';
 let chartWeekStart = getMonday(todayStr());
-
 let editingLogId = null;
 let editingLogGoalId = null;
+
+let localUpdatedAt = Number(localStorage.getItem(KEY + '_ts') || 0);
+let lastCloudUpdatedAt = '';
+let lastSyncAt = '';
+let pendingPush = false;
+let pushTimer = null;
 
 function normalizeState(s){
   s = s || {};
@@ -667,12 +781,14 @@ function normalizeState(s){
   s.recallData = (s.recallData && typeof s.recallData === 'object') ? s.recallData : {};
 
   s.goals.forEach(g => {
+    if(!g.id) g.id = uid();
     if(!g.category || !CAT_MAP[g.category]) g.category = 'other';
     if(!g.quadrant) g.quadrant = 'q1';
     if(g.completed === undefined) g.completed = false;
-    if(g.completed && !g.completedAt) g.completedAt = Date.now(); 
+    if(g.completed && !g.completedAt) g.completedAt = Date.now();
     if(!g.createdAt) g.createdAt = Date.now();
     g.logs = Array.isArray(g.logs) ? g.logs : [];
+    g.logs.forEach(l => { if(!l.id) l.id = uid(); });
     if(!g.goalDesc) g.goalDesc = '';
   });
   return s;
@@ -684,13 +800,18 @@ function loadState(){
   }catch(e){ console.warn('读取本地数据失败', e); }
   return normalizeState({});
 }
-function save(){
+function save(skipPush = false){
   try{ localStorage.setItem(KEY, JSON.stringify(state)); }
   catch(e){ console.warn('保存失败', e); }
+
+  localUpdatedAt = Date.now();
+  try{ localStorage.setItem(KEY + '_ts', String(localUpdatedAt)); }catch(e){}
+
+  if(!skipPush) schedulePush();
 }
 
 /* =========================================================
-   计算逻辑
+   3. 计算逻辑
    ========================================================= */
 function goalProgress(g){
   return (g.logs || []).reduce((a,l) => a + (Number(l.amount)||0), 0);
@@ -707,14 +828,9 @@ function hasCheckedInToday(g){
   const today = todayStr();
   return (g.logs || []).some(l => l.date === today);
 }
-
-/* 该条打卡记录是否加入「抗遗忘回顾」
-   —— 新数据：用户在打卡时勾选与否，明确写入 joinRecall: true / false
-   —— 旧数据：没有该字段，默认视为已加入（保持原有复习项不丢） */
 function shouldJoinRecall(l){
   return !l || l.joinRecall !== false;
 }
-
 function getDueIntervals(g, l){
   if(!shouldJoinRecall(l)) return [];
   const today = todayStr();
@@ -734,7 +850,6 @@ function isExpiredGoal(g){
   if(total > 0 && goalProgress(g) >= total) return false;
   return isValidDate(g.end) && g.end < todayStr();
 }
-/* 某天的打卡次数（所有事务） */
 function countCheckinsOn(dateStr){
   let n = 0;
   state.goals.forEach(g => (g.logs || []).forEach(l => { if(l.date === dateStr) n++; }));
@@ -742,7 +857,7 @@ function countCheckinsOn(dateStr){
 }
 
 /* =========================================================
-   渲染总入口
+   4. 渲染总入口
    ========================================================= */
 function render(){
   renderGoals();
@@ -752,10 +867,26 @@ function render(){
   renderRecall();
   renderKanbanFilters();
   renderKanban();
+  renderTodayLabelAndQuote();
+  updateSyncUI();
+}
+
+function renderTodayLabelAndQuote(){
+  const el = $('#todayLabel');
+  if(el){
+    const d = new Date();
+    const week = ['日','一','二','三','四','五','六'][d.getDay()];
+    el.textContent = `${fmtCNFull(todayStr())} · 星期${week}`;
+  }
+  const qEl = $('#motivationQuote');
+  if(qEl){
+    const idx = dayOfYear(new Date()) % QUOTES.length;
+    qEl.textContent = QUOTES[idx];
+  }
 }
 
 /* =========================================================
-   1. 待办事务 (四象限 / 今日打卡视图 / 打卡情况)
+   5. 1. 待办事务
    ========================================================= */
 function renderGoals(){
   const matrixView = $('#matrixView');
@@ -767,7 +898,6 @@ function renderGoals(){
 
   updateTodayBtn();
 
-  // 打卡情况图表
   if (showChart) {
     matrixView.style.display = 'none';
     todayCheckinView.style.display = 'none';
@@ -780,7 +910,6 @@ function renderGoals(){
     return;
   }
 
-  // 今日已打卡 / 未打卡视图
   if (todayView === 'done' || todayView === 'pending') {
     matrixView.style.display = 'none';
     chartView.style.display = 'none';
@@ -793,7 +922,6 @@ function renderGoals(){
     return;
   }
 
-  // 正常四象限
   matrixView.style.display = 'block';
   chartView.style.display = 'none';
   todayCheckinView.style.display = 'none';
@@ -807,7 +935,7 @@ function renderGoals(){
     const listEl = $(`#list-${q}`);
     const items = active.filter(g => g.quadrant === q);
     $(`#count-${q}`).textContent = items.length;
-    
+
     if (!items.length) {
       listEl.innerHTML = `<div class="muted tiny" style="text-align:center; padding: 20px 0; font-size: 13px;">暂无事务</div>`;
     } else {
@@ -828,7 +956,6 @@ function updateTodayBtn(){
   }
 }
 
-/* -------- 今日统计条 -------- */
 function renderTodayStats(){
   const today = todayStr();
   const doneList = state.goals.filter(g => hasCheckedInToday(g));
@@ -869,7 +996,6 @@ function renderTodayStats(){
   `;
 }
 
-/* -------- 今日打卡视图列表 -------- */
 function renderTodayCheckinList(){
   const wrap = $('#todayCheckinList');
   const statsWrap = $('#todayStatsWrap');
@@ -883,7 +1009,6 @@ function renderTodayCheckinList(){
     titleEl.textContent = '📅 今日已打卡事务';
     descEl.innerHTML = '这里展示了今天已经成功打卡的事务，点击卡片可跳转到今日打卡页签查看详情。';
     const list = state.goals.filter(g => hasCheckedInToday(g));
-    // 按 Q1→Q4 顺序排列；同象限内按打卡时间倒序
     list.sort((a,b) => {
       const qa = QUAD_ORDER.indexOf(a.quadrant);
       const qb = QUAD_ORDER.indexOf(b.quadrant);
@@ -906,7 +1031,6 @@ function renderTodayCheckinList(){
       if (g.end && g.end < today) return false;
       return !hasCheckedInToday(g);
     });
-    // 按 Q1→Q4 顺序排列
     list.sort((a,b) => QUAD_ORDER.indexOf(a.quadrant) - QUAD_ORDER.indexOf(b.quadrant));
     if (!list.length) {
       wrap.innerHTML = `<div class="empty" style="grid-column:1/-1;">🎉 今天所有需要打卡的事务都已完成，太棒了！</div>`;
@@ -982,7 +1106,6 @@ function goalCardHTML(g){
   </div>`;
 }
 
-/* -------- 打卡情况柱状图 -------- */
 function buildYAxisTicks(maxTotal){
   if (maxTotal <= 0) return [0];
   if (maxTotal <= 5) {
@@ -1005,7 +1128,6 @@ function renderChart(){
   const today = todayStr();
   const labels = ['周一','周二','周三','周四','周五','周六','周日'];
 
-  // 每天的事务打卡明细
   const dayData = days.map(d => {
     const items = [];
     state.goals.forEach(g => {
@@ -1026,11 +1148,9 @@ function renderChart(){
   const totals = dayData.map(items => items.reduce((a,b)=>a+b.count,0));
   const maxTotal = Math.max(1, ...totals);
 
-  // Y 轴刻度
   const yTicks = buildYAxisTicks(maxTotal);
   $('#chartYAxis').innerHTML = yTicks.map(t => `<span>${t}</span>`).join('');
 
-  // 柱状图
   $('#chartBars').innerHTML = days.map((d, i) => {
     const items = dayData[i];
     const total = totals[i];
@@ -1052,7 +1172,6 @@ function renderChart(){
     `;
   }).join('');
 
-  // X 轴：日期（不再显示事务色点）
   $('#chartXLabels').innerHTML = days.map((d, i) => {
     const isToday = d === today;
     return `
@@ -1063,7 +1182,6 @@ function renderChart(){
     `;
   }).join('');
 
-  // 图例
   const legendMap = {};
   dayData.forEach(items => items.forEach(it => {
     if (!legendMap[it.id]) legendMap[it.id] = it;
@@ -1081,7 +1199,6 @@ function renderChart(){
   const sunday = addDays(weekStart, 6);
   $('#chartWeekRange').textContent = `${weekStart} ~ ${sunday}`;
 
-  // 上一周数据
   const prevDays = [];
   for(let i=0;i<7;i++) prevDays.push(addDays(weekStart, i-7));
   const prevTotals = prevDays.map(d => countCheckinsOn(d));
@@ -1123,7 +1240,6 @@ function renderChart(){
     </div>
   `;
 
-  // 下一周按钮：不能超过本周
   const nextBtn = $('#btnNextWeek');
   if(nextBtn){
     const thisMonday = getMonday(todayStr());
@@ -1134,13 +1250,13 @@ function renderChart(){
 }
 
 /* =========================================================
-   2. 今日打卡
+   6. 2. 今日打卡
    ========================================================= */
 function renderTaskFilters() {
   const bar = $('#taskFilterBar');
   const active = state.goals.filter(g => !g.completed);
   const counts = { all: active.length, q1:0, q2:0, q3:0, q4:0 };
-  
+
   active.forEach(g => {
     if (counts[g.quadrant] !== undefined) counts[g.quadrant]++;
   });
@@ -1164,12 +1280,12 @@ function renderTaskFilters() {
 function renderTasks(){
   const wrap = $('#taskList');
   const today = todayStr();
-  
+
   let list = state.goals.filter(g => {
     if (g.completed) return false;
     if (taskFilterQuadrant !== 'all' && g.quadrant !== taskFilterQuadrant) return false;
     if (g.start && g.start > today) return false;
-    if (g.end && g.end < today) return false; 
+    if (g.end && g.end < today) return false;
     return true;
   });
 
@@ -1216,7 +1332,7 @@ function renderTasks(){
 }
 
 /* =========================================================
-   3. 抗遗忘回顾
+   7. 3. 抗遗忘回顾
    ========================================================= */
 function renderRecallFilters() {
   const bar = $('#recallFilterBar');
@@ -1282,7 +1398,7 @@ function renderRecall(){
   state.goals.forEach(g => {
     const list = grouped[g.id];
     if(!list || !list.length) return;
-    
+
     const cat = CAT_MAP[g.category] || CAT_MAP.other;
 
     html += `<div class="panel-card" style="margin-bottom:16px; border-left:4px solid ${g.color || cat.color};">
@@ -1324,12 +1440,12 @@ function renderRecall(){
 }
 
 /* =========================================================
-   4. 进度看板
+   8. 4. 进度看板
    ========================================================= */
 function renderKanbanFilters() {
   const bar = $('#kanbanFilterBar');
   const counts = { all: state.goals.length, q1:0, q2:0, q3:0, q4:0 };
-  
+
   state.goals.forEach(g => {
     if (counts[g.quadrant] !== undefined) counts[g.quadrant]++;
   });
@@ -1369,7 +1485,7 @@ function renderKanban(){
     const prog = goalProgress(g);
     const total = Number(g.total) || 0;
     const rate = total > 0 ? Math.min(100, prog/total*100) : 0;
-    
+
     let status = 'todo';
     if (g.completed || (total > 0 && prog >= total)) status = 'done';
     else if (isValidDate(g.end) && g.end < today) status = 'expired';
@@ -1439,7 +1555,7 @@ function renderKanban(){
 }
 
 /* =========================================================
-   弹窗逻辑
+   9. 弹窗逻辑
    ========================================================= */
 function openModal(html, wide){
   const root = $('#modalRoot');
@@ -1449,15 +1565,20 @@ function openModal(html, wide){
     if(e.target.classList.contains('modal-backdrop')) closeModal();
   });
 }
-function closeModal(){ $('#modalRoot').classList.remove('open'); $('#modalRoot').innerHTML = ''; editingLogId = null; }
+function closeModal(){
+  $('#modalRoot').classList.remove('open');
+  $('#modalRoot').innerHTML = '';
+  editingLogId = null;
+  editingLogGoalId = null;
+}
 
 function openGoalModal(goalId){
   const g = goalId ? state.goals.find(x => x.id === goalId) : null;
   const isNew = !g;
   const d = g || { name:'', category:'work', unit:'次', total:1, start:todayStr(), end:addDays(todayStr(),7), color:PALETTE[state.goals.length % PALETTE.length], goalDesc:'', quadrant: 'q1' };
-  
+
   const catOptions = CATS.map(c => `<option value="${c.id}" ${d.category===c.id?'selected':''}>${c.icon} ${c.name}</option>`).join('');
-  
+
   const quadOptions = [
     {id:'q1', name:'🔥 重要且紧急 (立即做)'},
     {id:'q2', name:'📅 重要不紧急 (计划做)'},
@@ -1482,22 +1603,37 @@ function openGoalModal(goalId){
     </div>
     <div class="field"><label>备注说明（选填）</label><textarea id="f-desc">${esc(d.goalDesc||'')}</textarea></div>
     <div class="modal-actions">
+      ${!isNew ? `<button class="btn danger" id="f-toggle-complete" style="margin-right:auto;">${g.completed ? '恢复进行中' : '标记已完成'}</button>` : ''}
       <button class="btn ghost" onclick="closeModal()">取消</button>
       <button class="btn primary" id="f-save">保存</button>
     </div>
   `);
+
+  const toggleBtn = $('#f-toggle-complete');
+  if(toggleBtn && g){
+    toggleBtn.onclick = () => {
+      g.completed = !g.completed;
+      g.completedAt = g.completed ? Date.now() : null;
+      save();
+      closeModal();
+      render();
+    };
+  }
+
   $('#f-save').onclick = () => {
     const name = $('#f-name').value.trim(); if(!name){ alert('请填写名称'); return; }
     const total = parseFloat($('#f-total').value); if(!(total > 0)){ alert('总量需大于0'); return; }
-    const obj = { 
+    const obj = {
       name, category: $('#f-cat').value, quadrant: $('#f-quadrant').value,
-      unit: $('#f-unit').value.trim()||'次', total, 
-      start: $('#f-start').value, end: $('#f-end').value, 
-      goalDesc: $('#f-desc').value.trim(), color: d.color 
+      unit: $('#f-unit').value.trim()||'次', total,
+      start: $('#f-start').value, end: $('#f-end').value,
+      goalDesc: $('#f-desc').value.trim(), color: d.color
     };
     if(isNew) state.goals.push({ id: uid(), ...obj, logs: [], completed: false, createdAt: Date.now() });
     else Object.assign(g, obj);
-    save(); closeModal(); render();
+    save();
+    closeModal();
+    render();
   };
 }
 
@@ -1524,7 +1660,6 @@ function openCheckin(goalId){
         <textarea id="ck-desc" placeholder="简述本次完成了什么..."></textarea>
     </div>
 
-    <!-- 是否加入抗遗忘回顾（由用户自行选择） -->
     <div class="field">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;color:var(--text);font-size:14px;margin:0;">
             <input type="checkbox" id="ck-join-recall">
@@ -1546,447 +1681,548 @@ function openCheckin(goalId){
 
   const joinCb = $('#ck-join-recall');
   const recallField = $('#ck-recall-field');
-  joinCb.onchange = () => {
-    recallField.style.display = joinCb.checked ? '' : 'none';
-    if(joinCb.checked) $('#ck-recall').focus();
-  };
+  joinCb.addEventListener('change', () => {
+    recallField.style.display = joinCb.checked ? 'block' : 'none';
+  });
 
   $('#ck-save').onclick = () => {
-    const amt = parseFloat($('#ck-amount').value);
+    const amount = parseFloat($('#ck-amount').value);
+    if(!(amount >= 0)){ alert('请输入有效完成量'); return; }
     const desc = $('#ck-desc').value.trim();
-    if(!(amt > 0)){ alert('请输入大于 0 的数量'); return; }
     if(!desc){ alert('请填写进展描述'); return; }
-
     const joinRecall = joinCb.checked;
-    const recallTxt = joinRecall ? $('#ck-recall').value.trim() : '';
+    const recall = $('#ck-recall').value.trim();
 
     g.logs.push({
       id: uid(),
       date: todayStr(),
-      amount: amt,
+      amount,
       desc,
-      recall: recallTxt,
-      joinRecall,          // true = 加入抗遗忘回顾；false = 不加入
+      recall,
+      joinRecall,
       ts: Date.now()
     });
 
-    if (goalProgress(g) >= total) {
-        g.completed = true;
-        g.completedAt = Date.now();
+    if(total > 0 && goalProgress(g) >= total && !g.completed){
+      g.completed = true;
+      g.completedAt = Date.now();
     }
 
-    save(); closeModal(); render();
-    alert(joinRecall ? '打卡成功！本次已加入抗遗忘复习队列 ✅' : '打卡成功！本次未加入抗遗忘回顾 ✅');
+    save();
+    closeModal();
+    render();
   };
 }
 
-/* =========================================================
-   历史记录弹窗
-   ========================================================= */
-function openLogsModal(goalId){
-    const g = state.goals.find(x => x.id === goalId);
-    if(!g) return;
-    
-    if (editingLogGoalId !== goalId) {
-        editingLogId = null; 
-        editingLogGoalId = goalId;
-    }
-    
-    const logs = [...(g.logs || [])].sort((a,b) => b.ts - a.ts);
-    
-    const grouped = {};
-    logs.forEach(l => {
-      const monday = getMonday(l.date);
-      if(!grouped[monday]) grouped[monday] = [];
-      grouped[monday].push(l);
-    });
+function openLogs(goalId){
+  const g = state.goals.find(x => x.id === goalId);
+  if(!g) return;
+  const logs = [...(g.logs || [])].sort((a,b) => (b.ts || 0) - (a.ts || 0));
+  if(!logs.length){
+    openModal(`
+      <h3>历史记录 · ${esc(g.name)}</h3>
+      <div class="empty" style="box-shadow:none;padding:24px 12px;">还没有打卡记录。</div>
+      <div class="modal-actions">
+        <button class="btn ghost" onclick="closeModal()">关闭</button>
+        <button class="btn primary" id="lg-go-checkin">去打卡</button>
+      </div>
+    `);
+    $('#lg-go-checkin').onclick = () => { closeModal(); switchTab('tasks'); };
+    return;
+  }
 
-    const weeks = Object.keys(grouped).sort().reverse();
+  const weeks = {};
+  logs.forEach(l => {
+    const wk = getMonday(l.date);
+    if(!weeks[wk]) weeks[wk] = [];
+    weeks[wk].push(l);
+  });
+  const weekKeys = Object.keys(weeks).sort((a,b) => b.localeCompare(a));
+  if(expandedLogWeeks.size === 0 && weekKeys.length) expandedLogWeeks.add(weekKeys[0]);
 
-    let html = weeks.map(monday => {
-      const sunday = addDays(monday, 6);
-      const weekLogs = grouped[monday];
-      const isOpen = expandedLogWeeks.has(monday) ? 'open' : '';
-
-      return `<div class="log-week-group ${isOpen}">
-        <div class="log-week-head" data-act="toggle-log-week" data-week="${monday}">
-          <div style="display:flex;align-items:center;">
-            <span class="arrow">▶</span>
-            <span>${fmtCNFull(monday)} — ${fmtCNFull(sunday)}</span>
+  const weeksHtml = weekKeys.map(wk => {
+    const open = expandedLogWeeks.has(wk);
+    const sunday = addDays(wk, 6);
+    const cards = weeks[wk].map(l => {
+      const isEditing = editingLogId === l.id && editingLogGoalId === g.id;
+      if(isEditing){
+        return `<div class="hc-edit-form" data-log-id="${l.id}">
+          <div class="row">
+            <div class="field"><label>日期</label><input type="date" id="ed-date" value="${esc(l.date)}"></div>
+            <div class="field"><label>完成量 (${esc(g.unit||'')})</label><input type="number" id="ed-amount" step="any" min="0" value="${esc(l.amount)}"></div>
           </div>
-          <span style="font-size:13.5px;color:#64748b;font-weight:500;">共 ${weekLogs.length} 次打卡</span>
+          <div class="field"><label>进展描述</label><textarea id="ed-desc">${esc(l.desc||'')}</textarea></div>
+          <div class="field">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text);font-weight:700;">
+              <input type="checkbox" id="ed-join-recall" ${l.joinRecall !== false ? 'checked' : ''}>
+              <span>🧠 加入抗遗忘回顾</span>
+            </label>
+          </div>
+          <div class="field"><label>主动回忆/总结</label><textarea id="ed-recall">${esc(l.recall||'')}</textarea></div>
+          <div class="btn-row">
+            <button class="btn ghost sm" data-act="cancel-edit-log">取消</button>
+            <button class="btn primary sm" data-act="save-edit-log" data-id="${l.id}">保存修改</button>
+          </div>
+        </div>`;
+      }
+      return `<div class="hist-card">
+        <div class="hc-head">
+          <div class="hc-title">${esc(l.date)} <span>· +${fmtNum(l.amount)} ${esc(g.unit||'')}</span></div>
+          <div class="hc-actions">
+            <button class="icon-btn" data-act="edit-log" data-id="${l.id}" title="编辑">✏️</button>
+            <button class="icon-btn" data-act="del-log" data-id="${l.id}" title="删除">🗑️</button>
+          </div>
         </div>
-        <div class="log-week-body">
-          ${weekLogs.map(l => {
-            if (l.id === editingLogId) {
-              const joined = shouldJoinRecall(l);
-              return `<div class="hc-edit-form">
-                  <div style="font-weight:800; color:var(--primary); display:flex; justify-content:space-between;">
-                      <span>✏️ 编辑打卡记录</span>
-                      <span style="color:#64748b; font-weight:500;">${l.date}</span>
-                  </div>
-                  <div class="row">
-                      <div class="field"><label>完成量 (${esc(g.unit||'')})</label><input type="number" id="edit-log-amount" value="${l.amount}" step="any" min="0"></div>
-                      <div class="field"><label>日期</label><input type="date" id="edit-log-date" value="${l.date}"></div>
-                  </div>
-                  <div class="field"><label>进展描述</label><textarea id="edit-log-desc" style="min-height:60px;">${esc(l.desc)}</textarea></div>
-                  <div class="field">
-                      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;color:var(--text);font-size:14px;margin:0;">
-                          <input type="checkbox" id="edit-log-join" ${joined ? 'checked' : ''}
-                                 onchange="document.getElementById('edit-log-recall-field').style.display = this.checked ? '' : 'none';">
-                          <span>🧠 加入抗遗忘回顾</span>
-                      </label>
-                  </div>
-                  <div class="field" id="edit-log-recall-field" style="${joined ? '' : 'display:none;'}">
-                      <label>主动回忆</label>
-                      <textarea id="edit-log-recall" style="min-height:60px;">${esc(l.recall)}</textarea>
-                  </div>
-                  <div class="btn-row">
-                      <button class="btn ghost sm" data-act="cancel-edit-log">取消</button>
-                      <button class="btn primary sm" data-act="save-edit-log" data-id="${l.id}" data-goal="${g.id}">保存</button>
-                  </div>
-              </div>`;
-            } else {
-              const joined = shouldJoinRecall(l);
-              return `<div class="hist-card">
-                  <div class="hc-head">
-                      <div class="hc-title">${fmtCNFull(l.date)} <span>· ${fmtNum(l.amount)} ${esc(g.unit||'')}</span></div>
-                      <div class="hc-actions">
-                          <button class="icon-btn" data-act="edit-log" data-id="${l.id}" title="编辑">✏️</button>
-                          <button class="icon-btn" data-act="del-log" data-id="${l.id}" data-goal="${g.id}" title="删除">🗑️</button>
-                      </div>
-                  </div>
-                  <div class="hc-desc-box">
-                      <span class="lbl">进展：</span>${esc(l.desc)}
-                  </div>
-                  ${l.recall ? `
-                  <div class="hc-recall-box">
-                      <span class="lbl">回忆：</span>${esc(l.recall)}
-                  </div>` : ''}
-                  <div class="hc-time">
-                      🕐 记录于：${fmtTs(l.ts)}
-                      ${joined
-                        ? '<span style="color:#a855f7;font-weight:700;">· 🧠 已加入抗遗忘回顾</span>'
-                        : '<span style="color:#94a3b8;font-weight:600;">· 未加入抗遗忘回顾</span>'}
-                  </div>
-              </div>`;
-            }
-          }).join('')}
-        </div>
+        <div class="hc-desc-box"><span class="lbl">进展：</span>${esc(l.desc || '无')}</div>
+        ${l.recall ? `<div class="hc-recall-box"><span class="lbl">回忆：</span>${esc(l.recall)}</div>` : ''}
+        <div class="hc-time">🕐 ${fmtTs(l.ts)} ${l.joinRecall !== false ? '· 🧠 已加入抗遗忘' : '· 未加入抗遗忘'}</div>
       </div>`;
     }).join('');
 
-    openModal(`
-        <h3>📋 历史记录 · ${esc(g.name)}</h3>
-        <div style="max-height:60vh; overflow-y:auto; padding-right:4px;">
-            ${logs.length ? html : '<div class="empty" style="box-shadow:none; border:1px dashed #ccc;">暂无记录</div>'}
-        </div>
-        <div class="modal-actions">
-            <button class="btn ghost" onclick="closeModal()">关闭</button>
-        </div>
-    `, true);
+    return `<div class="log-week-group ${open ? 'open' : ''}" data-week="${wk}">
+      <div class="log-week-head" data-act="toggle-log-week" data-week="${wk}">
+        <span><span class="arrow">▶</span>${wk} ~ ${sunday}</span>
+        <span class="q-count">${weeks[wk].length} 条</span>
+      </div>
+      <div class="log-week-body">${cards}</div>
+    </div>`;
+  }).join('');
+
+  openModal(`
+    <h3>历史记录 · ${esc(g.name)}</h3>
+    <div style="max-height:60vh; overflow-y:auto; padding-right:4px;">
+      ${weeksHtml}
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeModal()">关闭</button>
+    </div>
+  `, true);
 }
 
 /* =========================================================
-   事件绑定
+   10. 页签 / 侧栏 / 顶部交互
    ========================================================= */
-document.addEventListener('click', e => {
-  if(e.target.closest('#sidebarToggle')){
-    const sb = $('#sidebar'); sb.classList.toggle('collapsed');
-    try{ localStorage.setItem(SIDEBAR_KEY, sb.classList.contains('collapsed') ? '1' : '0'); }catch(_){}
-    return;
-  }
-  if(e.target.closest('#mobileToggle')){ $('#sidebar').classList.toggle('collapsed'); return; }
+function switchTab(tab){
+  $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  $$('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
+  $('#pageTitle').textContent = PAGE_TITLES[tab] || '四象限时间管理台';
 
-  const kh = e.target.closest('[data-act="toggle-kanban-col"]');
-  if (kh) {
-    const col = kh.dataset.col;
-    kanbanCollapsed[col] = !kanbanCollapsed[col];
-    renderKanban();
-    return;
-  }
+  const isGoals = tab === 'goals';
+  $('#btnNewGoal').style.display = isGoals ? 'inline-block' : 'none';
+  $('#btnTodayCheckin').style.display = isGoals ? 'inline-block' : 'none';
+  $('#btnToggleCompleted').style.display = isGoals ? 'inline-block' : 'none';
 
-  const tf = e.target.closest('[data-tf]');
-  if (tf) {
-    taskFilterQuadrant = tf.dataset.tf;
+  if(isGoals){
+    showChart = false;
+    todayView = 'matrix';
+    renderGoals();
+  } else if(tab === 'tasks'){
     renderTaskFilters();
     renderTasks();
-    return;
-  }
-
-  const rf = e.target.closest('[data-rf]');
-  if (rf) {
-    recallFilterQuadrant = rf.dataset.rf;
+  } else if(tab === 'recall'){
     renderRecallFilters();
     renderRecall();
-    return;
-  }
-
-  const kf = e.target.closest('[data-kf]');
-  if (kf) {
-    kanbanFilterQuadrant = kf.dataset.kf;
+  } else if(tab === 'kanban'){
     renderKanbanFilters();
     renderKanban();
+  } else if(tab === 'mine'){
+    updateSyncUI();
+  }
+}
+
+function flashEl(el){
+  if(!el) return;
+  el.classList.add('flash');
+  el.scrollIntoView({ behavior:'smooth', block:'center' });
+  setTimeout(() => el.classList.remove('flash'), 1200);
+}
+
+function jumpToTask(goalId){
+  switchTab('tasks');
+  setTimeout(() => flashEl($('#task-' + goalId)), 60);
+}
+function jumpToGoal(goalId){
+  switchTab('goals');
+  setTimeout(() => flashEl($('#goal-' + goalId)), 60);
+}
+
+document.addEventListener('click', e => {
+  const nav = e.target.closest('.nav-item');
+  if(nav){ switchTab(nav.dataset.tab); return; }
+
+  const tf = e.target.closest('[data-tf]');
+  if(tf){ taskFilterQuadrant = tf.dataset.tf; renderTaskFilters(); renderTasks(); return; }
+
+  const rf = e.target.closest('[data-rf]');
+  if(rf){ recallFilterQuadrant = rf.dataset.rf; renderRecallFilters(); renderRecall(); return; }
+
+  const kf = e.target.closest('[data-kf]');
+  if(kf){ kanbanFilterQuadrant = kf.dataset.kf; renderKanbanFilters(); renderKanban(); return; }
+
+  const actEl = e.target.closest('[data-act]');
+  if(!actEl) return;
+  const act = actEl.dataset.act;
+  const id = actEl.dataset.id;
+
+  if(act === 'jump-to-task'){
+    if(actEl.classList.contains('icon-btn')) return;
+    jumpToTask(id);
+  } else if(act === 'jump-to-goal'){
+    jumpToGoal(id);
+  } else if(act === 'edit-goal'){
+    e.stopPropagation(); openGoalModal(id);
+  } else if(act === 'del-goal'){
+    e.stopPropagation();
+    if(confirm('确定删除这条事务及其所有打卡记录？')){
+      state.goals = state.goals.filter(g => g.id !== id);
+      Object.keys(state.recallData).forEach(k => { if(k.includes(`:${id}:`)) delete state.recallData[k]; });
+      save(); render();
+    }
+  } else if(act === 'checkin-goal'){
+    e.stopPropagation(); openCheckin(id);
+  } else if(act === 'view-logs'){
+    e.stopPropagation(); openLogs(id);
+  } else if(act === 'do-recall'){
+    state.recallData[actEl.dataset.key] = { doneAt: Date.now() };
+    save(); renderRecallFilters(); renderRecall();
+  } else if(act === 'toggle-kanban-col'){
+    const col = actEl.dataset.col;
+    kanbanCollapsed[col] = !kanbanCollapsed[col];
+    renderKanban();
+  } else if(act === 'toggle-log-week'){
+    const wk = actEl.dataset.week;
+    if(expandedLogWeeks.has(wk)) expandedLogWeeks.delete(wk); else expandedLogWeeks.add(wk);
+    if(editingLogGoalId) openLogs(editingLogGoalId);
+  } else if(act === 'edit-log'){
+    editingLogId = id; editingLogGoalId = editingLogGoalId; // handled below by finding goal
+    // 找到所属 goal
+    const found = state.goals.find(g => (g.logs||[]).some(l => l.id === id));
+    if(found){ editingLogGoalId = found.id; openLogs(found.id); }
+  } else if(act === 'cancel-edit-log'){
+    editingLogId = null;
+    if(editingLogGoalId) openLogs(editingLogGoalId);
+  } else if(act === 'save-edit-log'){
+    const goal = state.goals.find(g => (g.logs||[]).some(l => l.id === id));
+    if(!goal) return;
+    const log = goal.logs.find(l => l.id === id);
+    if(!log) return;
+    log.date = $('#ed-date').value || log.date;
+    log.amount = parseFloat($('#ed-amount').value) || 0;
+    log.desc = $('#ed-desc').value.trim();
+    log.joinRecall = $('#ed-join-recall').checked;
+    log.recall = $('#ed-recall').value.trim();
+    save();
+    editingLogId = null;
+    openLogs(goal.id);
+    render();
+  } else if(act === 'del-log'){
+    const goal = state.goals.find(g => (g.logs||[]).some(l => l.id === id));
+    if(!goal) return;
+    if(confirm('确定删除这条打卡记录？')){
+      goal.logs = goal.logs.filter(l => l.id !== id);
+      save();
+      openLogs(goal.id);
+      render();
+    }
+  }
+});
+
+$('#btnNewGoal').addEventListener('click', () => openGoalModal());
+
+$('#btnTodayCheckin').addEventListener('click', () => {
+  showChart = false;
+  todayView = (todayView === 'done') ? 'pending' : 'done';
+  renderGoals();
+});
+
+$('#btnToggleCompleted').addEventListener('click', () => {
+  if(showChart){
+    showChart = false;
+    todayView = 'matrix';
+  } else {
+    showChart = true;
+    todayView = 'matrix';
+  }
+  renderGoals();
+});
+
+$('#btnPrevWeek').addEventListener('click', () => {
+  chartWeekStart = addDays(chartWeekStart, -7);
+  renderChart();
+});
+$('#btnNextWeek').addEventListener('click', () => {
+  if($('#btnNextWeek').disabled) return;
+  chartWeekStart = addDays(chartWeekStart, 7);
+  renderChart();
+});
+$('#btnThisWeek').addEventListener('click', () => {
+  chartWeekStart = getMonday(todayStr());
+  renderChart();
+});
+
+/* 侧栏折叠 */
+const sidebar = $('#sidebar');
+if(localStorage.getItem(SIDEBAR_KEY) === '1') sidebar.classList.add('collapsed');
+$('#sidebarToggle').addEventListener('click', () => {
+  sidebar.classList.toggle('collapsed');
+  localStorage.setItem(SIDEBAR_KEY, sidebar.classList.contains('collapsed') ? '1' : '0');
+});
+$('#mobileToggle').addEventListener('click', () => {
+  sidebar.classList.toggle('collapsed');
+});
+
+/* 导出 / 导入 / 清空 */
+$('#btnExport').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type:'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `quadrant-backup-${todayStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+$('#btnImport').addEventListener('click', () => $('#importFile').click());
+$('#importFile').addEventListener('change', e => {
+  const file = e.target.files && e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const parsed = JSON.parse(reader.result);
+      if(!parsed || !Array.isArray(parsed.goals)) throw new Error('格式不正确');
+      if(!confirm('导入会覆盖当前所有数据，确定继续？')) return;
+      state = normalizeState(parsed);
+      save();
+      render();
+      alert('导入成功');
+    }catch(err){
+      alert('导入失败：' + err.message);
+    }
+    e.target.value = '';
+  };
+  reader.readAsText(file);
+});
+
+$('#btnClearAll').addEventListener('click', () => {
+  if(!confirm('确定清空全部数据？此操作会同时清空云端该工具的数据，不可撤销。')) return;
+  state = normalizeState({});
+  save();
+  render();
+});
+
+/* =========================================================
+   11. 云同步逻辑（Supabase app_sync）
+   ========================================================= */
+function setSyncStatus(text, cls){
+  const pill = $('#syncPill');
+  const pillText = $('#syncPillText');
+  const st = $('#syncStatusText');
+  if(pill) pill.className = 'sync-pill ' + (cls || '');
+  if(pillText) pillText.textContent = text;
+  if(st) st.textContent = text;
+  if(lastSyncAt) updateSyncUI();
+}
+
+function updateSyncUI(){
+  const lt = $('#syncLastTime');
+  const appIdEl = $('#syncAppId');
+  const devEl = $('#syncDeviceName');
+  const st = $('#syncStatusText');
+  if(lt) lt.textContent = lastSyncAt ? fmtTs(lastSyncAt) : '尚未同步';
+  if(appIdEl) appIdEl.textContent = APP_ID;
+  if(devEl) devEl.textContent = DEVICE_NAME;
+  if(st && !st.textContent.trim()) st.textContent = '等待同步…';
+}
+
+function schedulePush(){
+  pendingPush = true;
+  if(pushTimer) clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => {
+    pushTimer = null;
+    pushToCloud();
+  }, 600);
+}
+
+async function pushToCloud(manual=false){
+  if(!sb){
+    setSyncStatus('未初始化 Supabase，仅本地保存', 'offline');
+    return;
+  }
+  if(!navigator.onLine){
+    pendingPush = true;
+    setSyncStatus('离线模式 · 联网后自动同步', 'offline');
+    return;
+  }
+  if(!manual && !pendingPush) return;
+
+  setSyncStatus('正在上传到云端…', 'syncing');
+  const nowIso = new Date().toISOString();
+
+  try{
+    const { error } = await sb.from('app_sync').upsert({
+      app_id: APP_ID,
+      payload: state,
+      updated_at: nowIso,
+      device_name: DEVICE_NAME
+    }, { onConflict: 'app_id' });
+
+    if(error){
+      console.error('同步上传失败:', error);
+      setSyncStatus('同步失败：' + error.message, 'offline');
+      return;
+    }
+
+    pendingPush = false;
+    lastCloudUpdatedAt = nowIso;
+    lastSyncAt = nowIso;
+    setSyncStatus('已同步 ✓', 'online');
+    updateSyncUI();
+  }catch(err){
+    console.error('同步上传异常:', err);
+    setSyncStatus('网络异常：' + (err.message || err), 'offline');
+  }
+}
+
+async function pullFromCloud(manual=false){
+  if(!sb){
+    setSyncStatus('未初始化 Supabase，仅本地保存', 'offline');
+    return;
+  }
+  if(!navigator.onLine){
+    setSyncStatus('离线模式 · 联网后自动同步', 'offline');
     return;
   }
 
-  const t = e.target.closest('[data-act]');
-  if(!t) return;
-  
-  if (t.closest('.qc-actions') || t.closest('.hc-actions')) {
-      const btnAct = t.closest('[data-act]');
-      if(btnAct && btnAct.dataset.act !== 'jump-to-task') {
-         // 继续执行
-      } else {
-         return;
-      }
-  }
+  setSyncStatus('正在拉取云端数据…', 'syncing');
 
-  const act = t.dataset.act;
-  const id = t.dataset.id;
-  const gid = t.dataset.gid;
-  const week = t.dataset.week;
+  try{
+    const { data, error } = await sb
+      .from('app_sync')
+      .select('*')
+      .eq('app_id', APP_ID)
+      .maybeSingle();
 
-  switch(act){
-    case 'edit-goal': openGoalModal(id); break;
-    
-    case 'restore-goal': {
-      const g = state.goals.find(x => x.id === id);
-      if(g){ 
-        g.completed = false; 
-        g.completedAt = null; 
-        save(); render(); 
-      }
-      break;
+    if(error){
+      console.error('云端读取失败:', error);
+      setSyncStatus('云端读取失败：' + error.message, 'offline');
+      return;
     }
 
-    case 'del-goal': {
-      const g = state.goals.find(x => x.id === id);
-      if(confirm(`确定删除事务「${g.name}」吗？`)){
-        state.goals = state.goals.filter(x => x.id !== id);
-        save(); render();
-      }
-      break;
-    }
-    case 'checkin-goal': openCheckin(id); break;
-    case 'view-logs': openLogsModal(id); break;
-    
-    case 'toggle-recall': {
-      expandedGroups.has(gid) ? expandedGroups.delete(gid) : expandedGroups.add(gid);
-      renderRecall();
-      break;
+    if(!data){
+      // 云端还没有该 APP_ID，首次上传本地
+      await pushToCloud(true);
+      return;
     }
 
-    case 'toggle-log-week': {
-      expandedLogWeeks.has(week) ? expandedLogWeeks.delete(week) : expandedLogWeeks.add(week);
-      const group = t.closest('.log-week-group');
-      if (group) group.classList.toggle('open');
-      break;
-    }
-    
-    case 'do-recall': {
-      const key = t.dataset.key;
-      if(!key) break;
-      if(confirm('确认你已闭眼重新回忆并复述了核心内容吗？')){
-        state.recallData[key] = true;
-        save();
-        renderRecallFilters();
-        renderRecall();
-      }
-      break;
+    const cloudTs = new Date(data.updated_at).getTime();
+    lastCloudUpdatedAt = data.updated_at;
+
+    // 若本地有未推送改动且本地更新时间不早于云端，优先上传本地
+    if(pendingPush && localUpdatedAt >= cloudTs){
+      await pushToCloud(true);
+      return;
     }
 
-    case 'jump-to-task': {
-      switchTab('tasks');
-      taskFilterQuadrant = 'all';
-      renderTaskFilters();
-      renderTasks();
-      
-      setTimeout(() => {
-        const el = document.getElementById('task-' + id);
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          el.classList.add('flash');
-          setTimeout(() => el.classList.remove('flash'), 1500);
-        } else {
-          alert('该事务当前可能不在打卡列表内（可能已完成、未到开始时间或已过截止时间）');
-        }
-      }, 100);
-      break;
-    }
-
-    case 'jump-to-goal': {
-      showChart = false;
-      todayView = 'matrix';
-      switchTab('goals');
-      renderGoals();
-      setTimeout(() => {
-        const el = document.getElementById('goal-' + id);
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          el.classList.add('flash');
-          setTimeout(() => el.classList.remove('flash'), 1800);
-        }
-      }, 120);
-      break;
-    }
-
-    case 'edit-log': {
-      editingLogId = id;
-      openLogsModal(editingLogGoalId); 
-      break;
-    }
-    case 'cancel-edit-log': {
-      editingLogId = null;
-      openLogsModal(editingLogGoalId);
-      break;
-    }
-    case 'save-edit-log': {
-      const goalId = t.dataset.goal;
-      const g = state.goals.find(x => x.id === goalId);
-      if(!g) return;
-      const l = g.logs.find(x => x.id === id);
-      if(!l) return;
-      
-      const amt = parseFloat(document.getElementById('edit-log-amount').value);
-      const date = document.getElementById('edit-log-date').value;
-      const desc = document.getElementById('edit-log-desc').value.trim();
-      const joinEl = document.getElementById('edit-log-join');
-      const join = joinEl ? joinEl.checked : false;
-      const recall = join ? document.getElementById('edit-log-recall').value.trim() : '';
-      
-      if(!(amt > 0)) { alert('请输入大于 0 的数量'); return; }
-      if(!desc) { alert('请填写进展描述'); return; }
-      if(!date) { alert('请选择日期'); return; }
-      
-      l.amount = amt;
-      l.date = date;
-      l.desc = desc;
-      l.recall = recall;
-      l.joinRecall = join;   // 同步“是否加入抗遗忘回顾”
-      
-      save();
-      editingLogId = null;
+    // 云端更新（或手动拉取），应用云端状态
+    if(cloudTs >= localUpdatedAt || manual){
+      state = normalizeState(data.payload || {});
+      localUpdatedAt = cloudTs;
+      try{
+        localStorage.setItem(KEY, JSON.stringify(state));
+        localStorage.setItem(KEY + '_ts', String(localUpdatedAt));
+      }catch(e){}
+      lastSyncAt = data.updated_at;
+      pendingPush = false;
       render();
-      openLogsModal(editingLogGoalId); 
-      break;
+      setSyncStatus('已同步 ✓', 'online');
+      updateSyncUI();
+    } else {
+      // 本地更新，推送上去
+      await pushToCloud(true);
     }
-    case 'del-log': {
-      const goalId = t.dataset.goal;
-      const g = state.goals.find(x => x.id === goalId);
-      if(!g) return;
-      if(!confirm('确定要删除这条打卡记录吗？')) return;
-      
-      g.logs = g.logs.filter(x => x.id !== id);
-      save();
-      render();
-      openLogsModal(editingLogGoalId);
-      break;
-    }
+  }catch(err){
+    console.error('云端拉取异常:', err);
+    setSyncStatus('网络异常：' + (err.message || err), 'offline');
   }
-});
-
-function switchTab(name){
-  $$('.nav-item').forEach(x => x.classList.toggle('active', x.dataset.tab === name));
-  $$('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
-  $('#pageTitle').textContent = PAGE_TITLES[name] || '';
-  
-  const btnNew = $('#btnNewGoal');
-  const btnToday = $('#btnTodayCheckin');
-  const btnToggle = $('#btnToggleCompleted');
-  
-  if(name === 'goals') {
-    btnNew.style.display = '';
-    btnToday.style.display = '';
-    btnToggle.style.display = '';
-  } else {
-    btnNew.style.display = 'none';
-    btnToday.style.display = 'none';
-    btnToggle.style.display = 'none';
-  }
-
-  if(window.innerWidth <= 820){ $('#sidebar').classList.add('collapsed'); }
 }
 
-$('#nav').addEventListener('click', e => {
-  const b = e.target.closest('button[data-tab]');
-  if(!b) return;
-  switchTab(b.dataset.tab);
+function initRealtime(){
+  if(!sb) return;
+  try{
+    sb.channel('app-sync-' + APP_ID)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'app_sync',
+        filter: `app_id=eq.${APP_ID}`
+      }, payload => {
+        const row = payload.new;
+        if(!row) return;
+        if(row.device_name === DEVICE_NAME) return;
+        if(row.updated_at === lastCloudUpdatedAt) return;
+
+        lastCloudUpdatedAt = row.updated_at;
+        lastSyncAt = row.updated_at;
+        localUpdatedAt = new Date(row.updated_at).getTime();
+        state = normalizeState(row.payload || {});
+        try{
+          localStorage.setItem(KEY, JSON.stringify(state));
+          localStorage.setItem(KEY + '_ts', String(localUpdatedAt));
+        }catch(e){}
+        render();
+        setSyncStatus('已接收云端更新 ✓', 'online');
+        updateSyncUI();
+      })
+      .subscribe(status => {
+        if(status === 'SUBSCRIBED'){
+          if(navigator.onLine) setSyncStatus('实时同步已连接 ✓', 'online');
+        }
+      });
+  }catch(err){
+    console.warn('Realtime 初始化失败', err);
+  }
+}
+
+$('#btnSyncNow').addEventListener('click', () => pullFromCloud(true));
+$('#btnPushCloud').addEventListener('click', () => pushToCloud(true));
+
+window.addEventListener('online', () => {
+  setSyncStatus('网络恢复，正在同步…', 'syncing');
+  if(pendingPush) pushToCloud(true);
+  else pullFromCloud();
+});
+window.addEventListener('offline', () => {
+  setSyncStatus('离线模式 · 更改将在联网后同步', 'offline');
 });
 
-$('#btnNewGoal').onclick = () => openGoalModal(null);
-
-$('#btnTodayCheckin').onclick = () => {
-  showChart = false;
-  if (todayView === 'done') todayView = 'pending';
-  else todayView = 'done';
-  renderGoals();
-};
-
-$('#btnToggleCompleted').onclick = () => {
-  showChart = !showChart;
-  if (showChart) todayView = 'matrix';
-  renderGoals();
-};
-
-$('#btnPrevWeek').onclick = () => {
-  chartWeekStart = addDays(chartWeekStart, -7);
-  renderChart();
-};
-$('#btnNextWeek').onclick = () => {
-  const next = addDays(chartWeekStart, 7);
-  if (next <= getMonday(todayStr())) {
-    chartWeekStart = next;
-    renderChart();
-  }
-};
-$('#btnThisWeek').onclick = () => {
-  chartWeekStart = getMonday(todayStr());
-  renderChart();
-};
-
-$('#btnExport').onclick = () => {
-  const data = JSON.stringify(state, null, 2);
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([data], {type: 'application/json'}));
-  a.download = `四象限备份_${todayStr()}.json`; a.click();
-};
-$('#btnImport').onclick = () => $('#importFile').click();
-$('#importFile').onchange = e => {
-  const file = e.target.files[0]; if(!file) return;
-  const reader = new FileReader();
-  reader.onload = ev => {
-    try {
-      const data = JSON.parse(ev.target.result);
-      if(confirm('导入将覆盖当前所有数据，确认继续？')) {
-        state = normalizeState(data); save(); render(); alert('导入成功');
-      }
-    } catch(err){ alert('文件格式错误'); }
-  };
-  reader.readAsText(file); e.target.value = '';
-};
-$('#btnClearAll').onclick = () => {
-  if(prompt('输入「清空全部数据」以确认：') === '清空全部数据'){
-    state = normalizeState({}); save(); render(); alert('已清空');
-  }
-};
-
 /* =========================================================
-   初始化
+   12. 启动
    ========================================================= */
-(function init(){
-  const now = new Date();
-  $('#todayLabel').textContent = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 · 星期${['日','一','二','三','四','五','六'][now.getDay()]}`;
-  try{ if(localStorage.getItem(SIDEBAR_KEY) === '1') $('#sidebar').classList.add('collapsed'); }catch(_){}
-  if(window.innerWidth <= 820) $('#sidebar').classList.add('collapsed');
+async function initApp(){
+  renderTodayLabelAndQuote();
+  updateSyncUI();
 
-  const q = $('#motivationQuote');
-  if(q) q.textContent = QUOTES[dayOfYear(now) % QUOTES.length];
-  
-  chartWeekStart = getMonday(todayStr());
+  // 先渲染本地数据，秒开
   render();
-  switchTab('goals');
-})();
+
+  // 再与云端同步
+  if(navigator.onLine){
+    await pullFromCloud();
+  } else {
+    setSyncStatus('离线模式 · 更改将在联网后同步', 'offline');
+  }
+  initRealtime();
+
+  // 注册 Service Worker
+  if("serviceWorker" in navigator){
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW 注册失败', err));
+    });
+  }
+}
+
+initApp();
 </script>
 </body>
 </html>
