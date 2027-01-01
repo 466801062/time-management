@@ -2588,6 +2588,21 @@ if($('#btnPushCloud')) $('#btnPushCloud').addEventListener('click', () => pushTo
 
 /* 页面初次渲染 */
 render();
+/* ===== 修复：首次打开待办事务页时顶部三个按钮不显示 ===== */
+(function ensureTopbarButtonsOnFirstLoad(){
+  const activeNav = document.querySelector('#nav .nav-item.active');
+  if (!activeNav) return;
+
+  const trigger = () => activeNav.click();
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', trigger);
+  } else {
+    // 等当前脚本初始化流程跑完再触发
+    setTimeout(trigger, 0);
+  }
+})();
+
 </script>
 </body>
 </html>
