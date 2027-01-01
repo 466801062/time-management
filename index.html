@@ -94,6 +94,7 @@ body{
   cursor:not-allowed;box-shadow:none;
 }
 .btn.checked:hover{background:#e2e8f0;}
+.btn:disabled{opacity:.45; cursor:not-allowed;}
 
 #btnTodayCheckin.view-done{
   background:#f59e0b;color:#fff;border:1px solid #f59e0b;
@@ -381,6 +382,20 @@ textarea{resize:vertical;min-height:80px;line-height:1.6;}
 .hc-edit-form { background: #fff; border: 1px solid #c7d2fe; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 2px 10px rgba(79,70,229,.1); }
 .hc-edit-form .field { margin-bottom: 0; }
 .hc-edit-form .btn-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+/* 周报内容层次样式 */
+.rep-view { display: flex; flex-direction: column; gap: 10px; }
+.rep-main-title { font-size: 16px; font-weight: 800; color: #1e293b; padding-bottom: 6px; border-bottom: 2px solid #e2e8f0; }
+.rep-section-title { font-size: 14.5px; font-weight: 800; color: #4f46e5; margin-top: 6px; display: flex; align-items: center; gap: 6px; }
+.rep-subhead { font-size: 14px; font-weight: 700; color: #1e293b; background: #f1f5f9; padding: 6px 10px; border-radius: 6px; margin-top: 4px; border-left: 3px solid #4f46e5; }
+.rep-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: #334155; }
+.rep-list li { line-height: 1.6; }
+.rep-sublist-wrap { margin: 4px 0 4px 12px; padding: 6px 10px 6px 12px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; }
+.rep-sublist { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: #475569; }
+.rep-quote { font-size: 12px; color: #94a3b8; border-top: 1px dashed #e2e8f0; padding-top: 8px; margin-top: 4px; }
+.rep-p { font-size: 13.5px; color: #334155; line-height: 1.6; }
+.rep-edit-area { width: 100%; min-height: 240px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.65; padding: 12px; border-radius: 10px; border: 1.5px solid #c7d2fe; background: #fff; color: #1e293b; }
+.rep-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -461,6 +476,7 @@ textarea{resize:vertical;min-height:80px;line-height:1.6;}
             <h3 id="todayCheckinTitle">📅 今日已打卡事务</h3>
             <p id="todayCheckinDesc">这里展示了今天已经成功打卡的事务，点击卡片可跳转到今日打卡页签查看详情。</p>
           </div>
+          <div id="checkinDateNav" style="display:none;"></div>
           <div id="todayStatsWrap"></div>
           <div id="todayCheckinList" class="task-grid"></div>
         </div>
@@ -490,6 +506,46 @@ textarea{resize:vertical;min-height:80px;line-height:1.6;}
               </div>
             </div>
             <div class="chart-summary-wrap" id="chartSummaryWrap"></div>
+          </div>
+
+          <!-- 本周复盘 -->
+          <div class="panel-card" id="reviewCard" style="padding:22px 20px;">
+            <div class="chart-head">
+              <h3>本周复盘</h3>
+              <span class="range" id="reviewWeekRange">—</span>
+            </div>
+            <div class="row">
+              <div class="field">
+                <label>保持</label>
+                <textarea id="review-keep" placeholder="这周什么做法是有效的?"></textarea>
+              </div>
+              <div class="field">
+                <label>问题</label>
+                <textarea id="review-issue" placeholder="哪里卡住了? 什么最耗心力?"></textarea>
+              </div>
+            </div>
+            <div class="row">
+              <div class="field">
+                <label>尝试</label>
+                <textarea id="review-try" placeholder="下周想试一个什么小改动?"></textarea>
+              </div>
+              <div class="field">
+                <label>下周预案</label>
+                <textarea id="review-plan" placeholder="如果障碍又出现，我打算怎么做?"></textarea>
+              </div>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; margin-top:4px;">
+              <button class="btn primary sm" id="btnGenReport">📄 一键生成周报</button>
+            </div>
+          </div>
+
+          <!-- 周报记录 -->
+          <div class="panel-card" id="reportListCard" style="padding:22px 20px;">
+            <div class="chart-head">
+              <h3>📚 周报记录</h3>
+              <span class="range">共 <span id="reportCount">0</span> 份 · 点击周次展开</span>
+            </div>
+            <div id="reportList"></div>
           </div>
         </div>
       </section>
@@ -619,13 +675,9 @@ const APP_ID = "wsl_manager_v23_quadrant"; // 换页面时改成别的工具名<
 
 <div id="modalRoot"></div>
 
-
 <script>
 /* =========================================================
    0. Supabase 通用同步配置（多个 index.html 共用同一个项目 API）
-   ========================================================= */
-/* =========================================================
-   0. Supabase 通用同步配置（多 CDN 回退加载）
    ========================================================= */
 const SUPABASE_URL = "https://qhlnojvdpcecjatkcvgo.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_w3laWfnjy1gl1hrSuSZnpw_w0OFLPc6";
@@ -683,7 +735,6 @@ async function ensureSupabase() {
     }
   }
 
-  // 按顺序尝试：本地文件 -> 多个 CDN
   const urls = [
     "./supabase.min.js",
     "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
@@ -832,8 +883,11 @@ let taskFilterQuadrant = 'all';
 let recallFilterQuadrant = 'all';
 let kanbanFilterQuadrant = 'all';
 let expandedLogWeeks = new Set();
+let expandedReportWeeks = new Set();
+let editingReportWeek = null;
 let kanbanCollapsed = { todo: true, doing: true, done: true, expired: true };
 let todayView = 'matrix';
+let historyDate = todayStr();
 let chartWeekStart = getMonday(todayStr());
 let editingLogId = null;
 let editingLogGoalId = null;
@@ -848,6 +902,19 @@ function normalizeState(s){
   s = s || {};
   s.goals    = Array.isArray(s.goals) ? s.goals : [];
   s.recallData = (s.recallData && typeof s.recallData === 'object') ? s.recallData : {};
+  s.weekReviews = (s.weekReviews && typeof s.weekReviews === 'object') ? s.weekReviews : {};
+  s.weekReports = (s.weekReports && typeof s.weekReports === 'object') ? s.weekReports : {};
+
+  Object.keys(s.weekReviews).forEach(k => {
+    const r = s.weekReviews[k] || {};
+    s.weekReviews[k] = {
+      keep: r.keep ?? r.highlight ?? '',
+      issue: r.issue ?? r.difficulty ?? '',
+      tryNext: r.tryNext ?? r.try ?? '',
+      plan: r.plan ?? r.nextPlan ?? '',
+      updatedAt: r.updatedAt || Date.now()
+    };
+  });
 
   s.goals.forEach(g => {
     if(!g.id) g.id = uid();
@@ -893,9 +960,11 @@ function suggest(total, prog, end){
   const daysLeft = d >= 0 ? d + 1 : 1;
   return remaining / daysLeft;
 }
+function hasCheckedInOn(g, dateStr){
+  return (g.logs || []).some(l => l.date === dateStr);
+}
 function hasCheckedInToday(g){
-  const today = todayStr();
-  return (g.logs || []).some(l => l.date === today);
+  return hasCheckedInOn(g, todayStr());
 }
 function shouldJoinRecall(l){
   return !l || l.joinRecall !== false;
@@ -1025,14 +1094,14 @@ function updateTodayBtn(){
   }
 }
 
-function renderTodayStats(){
-  const today = todayStr();
-  const doneList = state.goals.filter(g => hasCheckedInToday(g));
+/* 按某日期统计（支持今天与历史日期） */
+function renderDayStats(dateStr, isToday){
+  const doneList = state.goals.filter(g => hasCheckedInOn(g, dateStr));
   const pendingList = state.goals.filter(g => {
     if(g.completed) return false;
-    if(g.start && g.start > today) return false;
-    if(g.end && g.end < today) return false;
-    return !hasCheckedInToday(g);
+    if(g.start && g.start > dateStr) return false;
+    if(g.end && g.end < dateStr) return false;
+    return !hasCheckedInOn(g, dateStr);
   });
 
   const qDone = {q1:0,q2:0,q3:0,q4:0};
@@ -1045,16 +1114,18 @@ function renderTodayStats(){
     return `<span class="ts-qchip" style="background:${info.color}1a;color:${info.color};">${info.short} ${obj[q]}</span>`;
   }).join('');
 
+  const prefix = isToday ? '今日' : '当日';
+
   return `
     <div class="today-stats">
       <div class="ts-block">
         <div class="ts-num" style="color:#059669;">${doneList.length}</div>
-        <div class="ts-label">今日已打卡</div>
+        <div class="ts-label">${prefix}已打卡</div>
       </div>
       <div class="ts-divider"></div>
       <div class="ts-block">
         <div class="ts-num" style="color:#d97706;">${pendingList.length}</div>
-        <div class="ts-label">今日未打卡</div>
+        <div class="ts-label">${prefix}未打卡</div>
       </div>
       <div class="ts-divider"></div>
       <div class="ts-quad">
@@ -1065,62 +1136,104 @@ function renderTodayStats(){
   `;
 }
 
+/* 历史日期导航条 */
+function historyDateNavHTML(){
+  const today = todayStr();
+  const isToday = historyDate === today;
+  const wd = ['日','一','二','三','四','五','六'][parseDate(historyDate).getDay()];
+  return `
+    <div class="panel-card" style="padding:14px 18px; margin-bottom:16px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <button class="btn ghost sm" data-act="hist-prev-day">◀ 前一天</button>
+      <input type="date" id="historyDateInput" value="${historyDate}" max="${today}" style="width:auto; flex:0 0 auto;">
+      <button class="btn ghost sm" data-act="hist-next-day" ${isToday ? 'disabled' : ''}>后一天 ▶</button>
+      <button class="btn primary sm" data-act="hist-today" ${isToday ? 'disabled' : ''}>回到今天</button>
+      <span class="muted tiny" style="margin-left:auto; font-weight:700;">${fmtCNFull(historyDate)} · 星期${wd}${isToday ? ' · 今天' : ''}</span>
+    </div>
+  `;
+}
+
 function renderTodayCheckinList(){
   const wrap = $('#todayCheckinList');
   const statsWrap = $('#todayStatsWrap');
   const titleEl = $('#todayCheckinTitle');
   const descEl = $('#todayCheckinDesc');
+  const navEl = $('#checkinDateNav');
   const today = todayStr();
 
-  statsWrap.innerHTML = renderTodayStats();
-
+  /* ---------- 已打卡视图（含历史日期） ---------- */
   if (todayView === 'done') {
-    titleEl.textContent = '📅 今日已打卡事务';
-    descEl.innerHTML = '这里展示了今天已经成功打卡的事务，点击卡片可跳转到今日打卡页签查看详情。';
-    const list = state.goals.filter(g => hasCheckedInToday(g));
-    list.sort((a,b) => {
+    if (navEl) { navEl.style.display = ''; navEl.innerHTML = historyDateNavHTML(); }
+
+    const isToday = historyDate === today;
+    titleEl.textContent = isToday ? '📅 今日已打卡事务' : '📅 历史打卡事务';
+    descEl.innerHTML = isToday
+      ? '这里展示了今天已经成功打卡的事务，点击卡片可跳转到今日打卡页签查看详情。用下方日期导航可查看前几天。'
+      : '正在查看历史日期的打卡记录。可用「前一天 / 后一天」或直接选择日期切换。';
+
+    statsWrap.innerHTML = renderDayStats(historyDate, isToday);
+
+    const list = state.goals.filter(g => hasCheckedInOn(g, historyDate));
+    list.sort((a, b) => {
       const qa = QUAD_ORDER.indexOf(a.quadrant);
       const qb = QUAD_ORDER.indexOf(b.quadrant);
       if (qa !== qb) return qa - qb;
-      const la = (a.logs||[]).find(l => l.date === today);
-      const lb = (b.logs||[]).find(l => l.date === today);
-      return (lb?.ts||0) - (la?.ts||0);
+      const la = (a.logs || []).find(l => l.date === historyDate);
+      const lb = (b.logs || []).find(l => l.date === historyDate);
+      return (lb?.ts || 0) - (la?.ts || 0);
     });
+
     if (!list.length) {
-      wrap.innerHTML = `<div class="empty" style="grid-column:1/-1;">📭 今天还没有打卡记录，去「今日打卡」推进一下吧。</div>`;
-      return;
+      wrap.innerHTML = `<div class="empty" style="grid-column:1/-1;">📭 ${fmtCNFull(historyDate)} 没有打卡记录，换一天看看吧。</div>`;
+    } else {
+      wrap.innerHTML = list.map(g => todayCheckinCardHTML(g, 'done', historyDate)).join('');
     }
-    wrap.innerHTML = list.map(g => todayCheckinCardHTML(g, 'done')).join('');
-  } else {
-    titleEl.textContent = '📅 今日未打卡事务';
-    descEl.innerHTML = '这里展示了今天还需要打卡但尚未打卡的事务，点击卡片可跳转到今日打卡页签去打卡。';
-    const list = state.goals.filter(g => {
-      if (g.completed) return false;
-      if (g.start && g.start > today) return false;
-      if (g.end && g.end < today) return false;
-      return !hasCheckedInToday(g);
-    });
-    list.sort((a,b) => QUAD_ORDER.indexOf(a.quadrant) - QUAD_ORDER.indexOf(b.quadrant));
-    if (!list.length) {
-      wrap.innerHTML = `<div class="empty" style="grid-column:1/-1;">🎉 今天所有需要打卡的事务都已完成，太棒了！</div>`;
-      return;
+
+    const inp = $('#historyDateInput');
+    if (inp) {
+      inp.addEventListener('change', () => {
+        if (!isValidDate(inp.value)) return;
+        historyDate = inp.value > today ? today : inp.value;
+        renderTodayCheckinList();
+      });
     }
-    wrap.innerHTML = list.map(g => todayCheckinCardHTML(g, 'pending')).join('');
+    return;
   }
+
+  /* ---------- 今日未打卡 ---------- */
+  if (navEl) { navEl.style.display = 'none'; navEl.innerHTML = ''; }
+  statsWrap.innerHTML = renderDayStats(today, true);
+
+  titleEl.textContent = '📅 今日未打卡事务';
+  descEl.innerHTML = '这里展示了今天还需要打卡但尚未打卡的事务，点击卡片可跳转到今日打卡页签去打卡。';
+
+  const list = state.goals.filter(g => {
+    if (g.completed) return false;
+    if (g.start && g.start > today) return false;
+    if (g.end && g.end < today) return false;
+    return !hasCheckedInToday(g);
+  });
+  list.sort((a,b) => QUAD_ORDER.indexOf(a.quadrant) - QUAD_ORDER.indexOf(b.quadrant));
+
+  if (!list.length) {
+    wrap.innerHTML = `<div class="empty" style="grid-column:1/-1;">🎉 今天所有需要打卡的事务都已完成，太棒了！</div>`;
+    return;
+  }
+  wrap.innerHTML = list.map(g => todayCheckinCardHTML(g, 'pending')).join('');
 }
 
-function todayCheckinCardHTML(g, mode){
+function todayCheckinCardHTML(g, mode, dateStr){
   const cat = CAT_MAP[g.category] || CAT_MAP.other;
   const quad = QUAD_INFO[g.quadrant] || QUAD_INFO.q1;
   const prog = goalProgress(g);
   const total = Number(g.total) || 0;
   const rate = total > 0 ? Math.min(100, prog/total*100) : 0;
-  const today = todayStr();
-  const doneToday = hasCheckedInToday(g);
+  const dateKey = dateStr || todayStr();
+  const isToday = dateKey === todayStr();
+  const doneOnDate = hasCheckedInOn(g, dateKey);
 
   let logHtml = '';
   if (mode === 'done') {
-    const log = (g.logs||[]).find(l => l.date === today);
+    const log = (g.logs||[]).find(l => l.date === dateKey);
     if (log) {
       logHtml = `
         <div class="tc-meta" style="margin-top:6px;">
@@ -1141,7 +1254,7 @@ function todayCheckinCardHTML(g, mode){
           <span class="quad-tag" style="background:${quad.color}1a; color:${quad.color};">${quad.short} ${quad.name}</span>
           <span class="tc-name">${esc(g.name)}</span>
         </div>
-        ${mode === 'done' && doneToday ? '<span class="tc-badge-done" style="align-self:center;flex-shrink:0;">今日已打卡</span>' : ''}
+        ${mode === 'done' && doneOnDate ? `<span class="tc-badge-done" style="align-self:center;flex-shrink:0;">${isToday ? '今日已打卡' : '已打卡'}</span>` : ''}
       </div>
       <div class="tc-meta">
         <span>进度：<b>${fmtNum(prog)} / ${fmtNum(total)}</b>（${rate.toFixed(0)}%）</span>
@@ -1150,7 +1263,7 @@ function todayCheckinCardHTML(g, mode){
       <div class="bar"><div class="bar-fill" style="width:${rate}%; background:${g.color || cat.color}"></div></div>
       ${logHtml}
       <div class="tc-acts">
-        <span class="tiny muted">${mode === 'done' ? '点击查看今日打卡详情' : '点击去今日打卡'}</span>
+        <span class="tiny muted">${mode === 'done' ? (isToday ? '点击查看今日打卡详情' : '点击查看该日打卡详情') : '点击去今日打卡'}</span>
       </div>
     </div>
   `;
@@ -1316,6 +1429,209 @@ function renderChart(){
     nextBtn.style.opacity = nextBtn.disabled ? '.45' : '';
     nextBtn.style.cursor = nextBtn.disabled ? 'not-allowed' : 'pointer';
   }
+
+  renderReviewCard();
+  renderReportList();
+}
+
+/* =========================================================
+   5.5 周复盘 & 周报
+   ========================================================= */
+function syncReviewToState(){
+  const wk = chartWeekStart;
+  state.weekReviews[wk] = {
+    keep: ($('#review-keep')?.value || '').trim(),
+    issue: ($('#review-issue')?.value || '').trim(),
+    tryNext: ($('#review-try')?.value || '').trim(),
+    plan: ($('#review-plan')?.value || '').trim(),
+    updatedAt: Date.now()
+  };
+}
+
+function renderReviewCard(){
+  const wk = chartWeekStart;
+  const sunday = addDays(wk, 6);
+  const el = $('#reviewWeekRange');
+  if(el) el.textContent = `${wk} ~ ${sunday}`;
+
+  const rev = state.weekReviews[wk] || {};
+  const k = $('#review-keep'); if(k) k.value = rev.keep || '';
+  const i = $('#review-issue'); if(i) i.value = rev.issue || '';
+  const t = $('#review-try'); if(t) t.value = rev.tryNext || '';
+  const p = $('#review-plan'); if(p) p.value = rev.plan || '';
+}
+
+function generateReportContent(weekStart){
+  const days = [];
+  for(let i=0;i<7;i++) days.push(addDays(weekStart, i));
+  const sunday = addDays(weekStart, 6);
+
+  const goalStats = {};
+  let totalCheckins = 0;
+  let activeDays = 0;
+
+  days.forEach(d => {
+    let dayCount = 0;
+    state.goals.forEach(g => {
+      (g.logs || []).forEach(l => {
+        if(l.date === d){
+          totalCheckins++;
+          dayCount++;
+          if(!goalStats[g.id]) goalStats[g.id] = { goal: g, logs: [], amount: 0 };
+          goalStats[g.id].logs.push(l);
+          goalStats[g.id].amount += (Number(l.amount) || 0);
+        }
+      });
+    });
+    if(dayCount > 0) activeDays++;
+  });
+
+  let prevTotal = 0;
+  for(let i=0;i<7;i++) prevTotal += countCheckinsOn(addDays(weekStart, i-7));
+  const diff = totalCheckins - prevTotal;
+
+  const review = state.weekReviews[weekStart] || {};
+
+  const lines = [];
+  lines.push(`# 周报 · ${weekStart} ~ ${sunday}`);
+  lines.push('');
+  lines.push('## 数据概览');
+  lines.push(`- 本周打卡次数：${totalCheckins} 次（较上周 ${diff >= 0 ? '+' : ''}${diff} 次）`);
+  lines.push(`- 本周活跃天数：${activeDays} / 7 天`);
+  lines.push(`- 参与事务数：${Object.keys(goalStats).length} 项`);
+  lines.push('');
+
+  if(Object.keys(goalStats).length){
+    lines.push('## 事务进展');
+    Object.values(goalStats).forEach(({ goal, logs, amount }) => {
+      const cat = CAT_MAP[goal.category] || CAT_MAP.other;
+      lines.push(`### ${cat.icon} ${goal.name}`);
+      lines.push(`- 打卡 ${logs.length} 次，累计完成 ${fmtNum(amount)} ${goal.unit || ''}`);
+      logs.sort((a, b) => (a.ts || 0) - (b.ts || 0)).forEach(l => {
+        lines.push(`  - ${l.date}：+${fmtNum(l.amount)} ${goal.unit || ''}${l.desc ? ' · ' + l.desc : ''}`);
+      });
+      lines.push('');
+    });
+  }
+
+  lines.push('## 本周复盘');
+  lines.push(`- 保持：${review.keep || '（未填写）'}`);
+  lines.push(`- 问题：${review.issue || '（未填写）'}`);
+  lines.push(`- 尝试：${review.tryNext || '（未填写）'}`);
+  lines.push(`- 下周预案：${review.plan || '（未填写）'}`);
+  lines.push('');
+  lines.push(`> 生成时间：${fmtTs(Date.now())}`);
+
+  return lines.join('\n');
+}
+
+function renderReportHTML(md){
+  if(!md) return '';
+  const lines = String(md).split('\n');
+  let html = '';
+  let inList = false;
+  let inSubList = false;
+
+  const closeSubList = () => {
+    if(inSubList){ html += '</ul></div>'; inSubList = false; }
+  };
+  const closeList = () => {
+    closeSubList();
+    if(inList){ html += '</ul>'; inList = false; }
+  };
+
+  lines.forEach(raw => {
+    const line = raw.replace(/\r$/, '');
+    const trimmed = line.trim();
+    if(!trimmed){
+      closeList();
+      return;
+    }
+    if(trimmed.startsWith('### ')){
+      closeList();
+      html += `<div class="rep-subhead">${esc(trimmed.slice(4))}</div>`;
+    } else if(trimmed.startsWith('## ')){
+      closeList();
+      html += `<div class="rep-section-title">${esc(trimmed.slice(3))}</div>`;
+    } else if(trimmed.startsWith('# ')){
+      closeList();
+      html += `<div class="rep-main-title">${esc(trimmed.slice(2))}</div>`;
+    } else if(trimmed.startsWith('> ')){
+      closeList();
+      html += `<div class="rep-quote">${esc(trimmed.slice(2))}</div>`;
+    } else if(line.startsWith('  - ')) {
+      if(inList){ html += '</ul>'; inList = false; }
+      if(!inSubList){
+        html += '<div class="rep-sublist-wrap"><ul class="rep-sublist">';
+        inSubList = true;
+      }
+      html += `<li>${esc(trimmed.slice(2))}</li>`;
+    } else if(trimmed.startsWith('- ')){
+      closeSubList();
+      if(!inList){
+        html += '<ul class="rep-list">';
+        inList = true;
+      }
+      html += `<li>${esc(trimmed.slice(2))}</li>`;
+    } else {
+      closeList();
+      html += `<div class="rep-p">${esc(trimmed)}</div>`;
+    }
+  });
+  closeList();
+  return html || `<div class="rep-p">${esc(md)}</div>`;
+}
+
+function renderReportList(){
+  const wrap = $('#reportList');
+  if(!wrap) return;
+  const keys = Object.keys(state.weekReports).sort((a, b) => b.localeCompare(a));
+  const cntEl = $('#reportCount');
+  if(cntEl) cntEl.textContent = keys.length;
+
+  if(!keys.length){
+    wrap.innerHTML = `<div class="empty" style="box-shadow:none;padding:24px 12px;">还没有周报记录，点击「一键生成周报」创建第一份吧。</div>`;
+    return;
+  }
+
+  wrap.innerHTML = keys.map(wk => {
+    const r = state.weekReports[wk];
+    const sunday = addDays(wk, 6);
+    const open = expandedReportWeeks.has(wk) || editingReportWeek === wk;
+    const isEditing = editingReportWeek === wk;
+    const timeLabel = r.editedAt ? `编辑于 ${fmtTs(r.editedAt)}` : `生成于 ${fmtTs(r.generatedAt)}`;
+
+    let bodyHtml = '';
+    if(isEditing){
+      bodyHtml = `
+        <div class="tiny muted" style="margin-bottom:6px;">支持 Markdown 格式（# 标题、## 小节、- 列表），保存后将按层次清晰展示。</div>
+        <textarea id="reportEditTextarea" class="rep-edit-area">${esc(r.content)}</textarea>
+        <div class="rep-actions">
+          <button class="btn ghost sm" data-act="cancel-report">取消</button>
+          <button class="btn primary sm" data-act="save-report" data-week="${wk}">💾 保存修改</button>
+        </div>
+      `;
+    } else {
+      bodyHtml = `
+        <div class="rep-view">${renderReportHTML(r.content)}</div>
+        <div class="rep-actions">
+          <button class="btn ghost sm" data-act="edit-report" data-week="${wk}">✏️ 编辑</button>
+          <button class="btn ghost sm" data-act="copy-report" data-week="${wk}">📋 复制</button>
+          <button class="btn danger sm" data-act="del-report" data-week="${wk}">🗑️ 删除</button>
+        </div>
+      `;
+    }
+
+    return `<div class="log-week-group ${open ? 'open' : ''}" data-report-week="${wk}">
+      <div class="log-week-head" data-act="toggle-report" data-week="${wk}">
+        <span><span class="arrow">▶</span>${wk} ~ ${sunday}</span>
+        <span class="q-count">${timeLabel}</span>
+      </div>
+      <div class="log-week-body">
+        ${bodyHtml}
+      </div>
+    </div>`;
+  }).join('');
 }
 
 /* =========================================================
@@ -1933,6 +2249,23 @@ document.addEventListener('click', e => {
   const act = actEl.dataset.act;
   const id = actEl.dataset.id;
 
+  /* 日期导航（在“已打卡”视图内使用） */
+  if(act === 'hist-prev-day'){
+    historyDate = addDays(historyDate, -1);
+    renderTodayCheckinList();
+    return;
+  }
+  if(act === 'hist-next-day'){
+    const today = todayStr();
+    if (historyDate < today) { historyDate = addDays(historyDate, 1); renderTodayCheckinList(); }
+    return;
+  }
+  if(act === 'hist-today'){
+    historyDate = todayStr();
+    renderTodayCheckinList();
+    return;
+  }
+
   if(act === 'jump-to-task'){
     if(actEl.classList.contains('icon-btn')) return;
     jumpToTask(id);
@@ -1962,9 +2295,52 @@ document.addEventListener('click', e => {
     const wk = actEl.dataset.week;
     if(expandedLogWeeks.has(wk)) expandedLogWeeks.delete(wk); else expandedLogWeeks.add(wk);
     if(editingLogGoalId) openLogs(editingLogGoalId);
+  } else if(act === 'toggle-report'){
+    const wk = actEl.dataset.week;
+    if(editingReportWeek === wk) return;
+    if(expandedReportWeeks.has(wk)) expandedReportWeeks.delete(wk);
+    else expandedReportWeeks.add(wk);
+    renderReportList();
+  } else if(act === 'edit-report'){
+    const wk = actEl.dataset.week;
+    editingReportWeek = wk;
+    expandedReportWeeks.add(wk);
+    renderReportList();
+  } else if(act === 'cancel-report'){
+    editingReportWeek = null;
+    renderReportList();
+  } else if(act === 'save-report'){
+    const wk = actEl.dataset.week;
+    const ta = $('#reportEditTextarea');
+    if(!ta || !state.weekReports[wk]) return;
+    state.weekReports[wk].content = ta.value;
+    state.weekReports[wk].editedAt = Date.now();
+    save();
+    editingReportWeek = null;
+    renderReportList();
+  } else if(act === 'copy-report'){
+    const wk = actEl.dataset.week;
+    const r = state.weekReports[wk];
+    if(!r) return;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(r.content).then(() => {
+        actEl.textContent = '✔ 已复制';
+        setTimeout(() => { actEl.textContent = '📋 复制'; }, 1200);
+      }).catch(() => alert('复制失败，请手动选择文本复制'));
+    }else{
+      alert('当前浏览器不支持自动复制，请手动选择文本复制');
+    }
+  } else if(act === 'del-report'){
+    const wk = actEl.dataset.week;
+    if(confirm('确定删除该周的周报记录？')){
+      delete state.weekReports[wk];
+      expandedReportWeeks.delete(wk);
+      if(editingReportWeek === wk) editingReportWeek = null;
+      save();
+      renderReportList();
+    }
   } else if(act === 'edit-log'){
-    editingLogId = id; editingLogGoalId = editingLogGoalId; // handled below by finding goal
-    // 找到所属 goal
+    editingLogId = id;
     const found = state.goals.find(g => (g.logs||[]).some(l => l.id === id));
     if(found){ editingLogGoalId = found.id; openLogs(found.id); }
   } else if(act === 'cancel-edit-log'){
@@ -1998,9 +2374,17 @@ document.addEventListener('click', e => {
 
 $('#btnNewGoal').addEventListener('click', () => openGoalModal());
 
+/* 「看今日已打卡」：进入 done 视图时重置到“今天”；
+   在 done 视图再次点击 -> 切到 pending；
+   从 pending 再次点击 -> 回到 done 并重置到“今天”。 */
 $('#btnTodayCheckin').addEventListener('click', () => {
   showChart = false;
-  todayView = (todayView === 'done') ? 'pending' : 'done';
+  if (todayView === 'done') {
+    todayView = 'pending';
+  } else {
+    todayView = 'done';
+    historyDate = todayStr();
+  }
   renderGoals();
 });
 
@@ -2027,6 +2411,30 @@ $('#btnNextWeek').addEventListener('click', () => {
 $('#btnThisWeek').addEventListener('click', () => {
   chartWeekStart = getMonday(todayStr());
   renderChart();
+});
+
+/* 本周复盘：输入自动保存 */
+['#review-keep','#review-issue','#review-try','#review-plan'].forEach(sel => {
+  const el = $(sel);
+  if(el){
+    el.addEventListener('input', () => {
+      syncReviewToState();
+      save();
+    });
+  }
+});
+
+/* 一键生成周报 */
+$('#btnGenReport').addEventListener('click', () => {
+  const wk = chartWeekStart;
+  syncReviewToState();
+  const content = generateReportContent(wk);
+  state.weekReports[wk] = { content, generatedAt: Date.now() };
+  save();
+  expandedReportWeeks.add(wk);
+  editingReportWeek = null;
+  renderReviewCard();
+  renderReportList();
 });
 
 /* 侧栏折叠 */
@@ -2084,13 +2492,11 @@ $('#btnClearAll').addEventListener('click', () => {
    11. 云同步逻辑（Supabase app_sync）
    ========================================================= */
 function setSyncStatus(text, cls){
-  // 顶部胶囊已删除：为空时不报错
   const pill = $('#syncPill');
   const pillText = $('#syncPillText');
   if (pill) pill.className = 'sync-pill ' + (cls || '');
   if (pillText) pillText.textContent = text;
 
-  // 「我的」页签里的同步状态标签
   const st = $('#syncStatusText');
   if (st) st.textContent = text;
 
@@ -2117,187 +2523,71 @@ function schedulePush(){
 }
 
 async function pushToCloud(manual=false){
-if(!sb){
-  setSyncStatus('未初始化 Supabase：' + (supabaseLoadError || '脚本未加载') + '，仅本地保存', 'offline');
-  return;
-}
-  if(!navigator.onLine){
-    pendingPush = true;
-    setSyncStatus('离线模式 · 联网后自动同步', 'offline');
-    return;
-  }
-  if(!manual && !pendingPush) return;
-
-  setSyncStatus('正在上传到云端…', 'syncing');
-  const nowIso = new Date().toISOString();
-
-  try{
-    const { error } = await sb.from('app_sync').upsert({
-      app_id: APP_ID,
-      payload: state,
-      updated_at: nowIso,
-      device_name: DEVICE_NAME
-    }, { onConflict: 'app_id' });
-
-    if(error){
-      console.error('同步上传失败:', error);
-      setSyncStatus('同步失败：' + error.message, 'offline');
-      return;
-    }
-
-    pendingPush = false;
-    lastCloudUpdatedAt = nowIso;
-    lastSyncAt = nowIso;
-    setSyncStatus('已同步 ✓', 'online');
-    updateSyncUI();
-  }catch(err){
-    console.error('同步上传异常:', err);
-    setSyncStatus('网络异常：' + (err.message || err), 'offline');
-  }
-}
-
-async function pullFromCloud(manual=false){
+  if(!sb){ await ensureSupabase(); }
   if(!sb){
-    setSyncStatus('未初始化 Supabase，仅本地保存', 'offline');
+    setSyncStatus('离线（未连接云端）', 'offline');
     return;
   }
-  if(!navigator.onLine){
-    setSyncStatus('离线模式 · 联网后自动同步', 'offline');
-    return;
-  }
-
-  setSyncStatus('正在拉取云端数据…', 'syncing');
-
   try{
-    const { data, error } = await sb
-      .from('app_sync')
-      .select('*')
-      .eq('app_id', APP_ID)
-      .maybeSingle();
+    const payload = {
+      app_id: APP_ID,
+      data: state,
+      updated_at: new Date().toISOString()
+    };
+    const { error } = await sb.from('app_sync').upsert(payload, { onConflict: 'app_id' });
+    if(error) throw error;
+    lastSyncAt = Date.now();
+    lastCloudUpdatedAt = payload.updated_at;
+    pendingPush = false;
+    setSyncStatus('已同步到云端', 'online');
+  }catch(err){
+    console.error('上传云端失败:', err);
+    setSyncStatus('上传失败（稍后重试）', 'offline');
+  }
+}
 
-    if(error){
-      console.error('云端读取失败:', error);
-      setSyncStatus('云端读取失败：' + error.message, 'offline');
-      return;
-    }
-
-    if(!data){
-      // 云端还没有该 APP_ID，首次上传本地
-      await pushToCloud(true);
-      return;
-    }
-
-    const cloudTs = new Date(data.updated_at).getTime();
-    lastCloudUpdatedAt = data.updated_at;
-
-    // 若本地有未推送改动且本地更新时间不早于云端，优先上传本地
-    if(pendingPush && localUpdatedAt >= cloudTs){
-      await pushToCloud(true);
-      return;
-    }
-
-    // 云端更新（或手动拉取），应用云端状态
-    if(cloudTs >= localUpdatedAt || manual){
-      state = normalizeState(data.payload || {});
-      localUpdatedAt = cloudTs;
-      try{
-        localStorage.setItem(KEY, JSON.stringify(state));
-        localStorage.setItem(KEY + '_ts', String(localUpdatedAt));
-      }catch(e){}
-      lastSyncAt = data.updated_at;
-      pendingPush = false;
+async function pullFromCloud(){
+  if(!sb){ await ensureSupabase(); }
+  if(!sb){
+    setSyncStatus('离线（未连接云端）', 'offline');
+    return;
+  }
+  try{
+    const { data, error } = await sb.from('app_sync').select('*').eq('app_id', APP_ID).maybeSingle();
+    if(error) throw error;
+    if(data && data.data){
+      state = normalizeState(data.data);
+      lastCloudUpdatedAt = data.updated_at;
+      lastSyncAt = Date.now();
+      try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
       render();
-      setSyncStatus('已同步 ✓', 'online');
-      updateSyncUI();
-    } else {
-      // 本地更新，推送上去
-      await pushToCloud(true);
+      setSyncStatus('已从云端同步', 'online');
+    }else{
+      lastSyncAt = Date.now();
+      setSyncStatus('云端暂无数据', 'online');
     }
   }catch(err){
-    console.error('云端拉取异常:', err);
-    setSyncStatus('网络异常：' + (err.message || err), 'offline');
+    console.error('拉取云端失败:', err);
+    setSyncStatus('拉取失败（稍后重试）', 'offline');
   }
 }
 
-function initRealtime(){
-  if(!sb) return;
-  try{
-    sb.channel('app-sync-' + APP_ID)
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'app_sync',
-        filter: `app_id=eq.${APP_ID}`
-      }, payload => {
-        const row = payload.new;
-        if(!row) return;
-        if(row.device_name === DEVICE_NAME) return;
-        if(row.updated_at === lastCloudUpdatedAt) return;
-
-        lastCloudUpdatedAt = row.updated_at;
-        lastSyncAt = row.updated_at;
-        localUpdatedAt = new Date(row.updated_at).getTime();
-        state = normalizeState(row.payload || {});
-        try{
-          localStorage.setItem(KEY, JSON.stringify(state));
-          localStorage.setItem(KEY + '_ts', String(localUpdatedAt));
-        }catch(e){}
-        render();
-        setSyncStatus('已接收云端更新 ✓', 'online');
-        updateSyncUI();
-      })
-      .subscribe(status => {
-        if(status === 'SUBSCRIBED'){
-          if(navigator.onLine) setSyncStatus('实时同步已连接 ✓', 'online');
-        }
-      });
-  }catch(err){
-    console.warn('Realtime 初始化失败', err);
-  }
-}
-
-$('#btnSyncNow').addEventListener('click', () => pullFromCloud(true));
-$('#btnPushCloud').addEventListener('click', () => pushToCloud(true));
-
-window.addEventListener('online', () => {
-  setSyncStatus('网络恢复，正在同步…', 'syncing');
-  if(pendingPush) pushToCloud(true);
-  else pullFromCloud();
-});
-window.addEventListener('offline', () => {
-  setSyncStatus('离线模式 · 更改将在联网后同步', 'offline');
-});
-
-/* =========================================================
-   12. 启动
-   ========================================================= */
-async function initApp(){
-  renderTodayLabelAndQuote();
-  updateSyncUI();
-  render();
-
+/* 首次加载：尝试初始化 Supabase 并拉取云端 */
+(async () => {
   const ok = await ensureSupabase();
-  if(!ok){
-    setSyncStatus("未初始化 Supabase：" + (supabaseLoadError || "脚本加载失败") + "，仅本地保存", "offline");
-    return;
+  if(ok){
+    setSyncStatus('已连接云端', 'online');
+    pullFromCloud();
+  }else{
+    setSyncStatus('离线（未连接云端）', 'offline');
   }
+})();
 
-  if(navigator.onLine){
-    await pullFromCloud();
-  } else {
-    setSyncStatus('离线模式 · 更改将在联网后同步', 'offline');
-  }
+if($('#btnSyncNow')) $('#btnSyncNow').addEventListener('click', () => pullFromCloud());
+if($('#btnPushCloud')) $('#btnPushCloud').addEventListener('click', () => pushToCloud(true));
 
-  initRealtime();
-
-  if("serviceWorker" in navigator){
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW 注册失败', err));
-    });
-  }
-}
-
-initApp();
+/* 页面初次渲染 */
+render();
 </script>
 </body>
 </html>
