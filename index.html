@@ -2531,7 +2531,7 @@ async function pushToCloud(manual=false){
   try{
     const payload = {
       app_id: APP_ID,
-      data: state,
+      payload: state,
       updated_at: new Date().toISOString()
     };
     const { error } = await sb.from('app_sync').upsert(payload, { onConflict: 'app_id' });
@@ -2555,8 +2555,8 @@ async function pullFromCloud(){
   try{
     const { data, error } = await sb.from('app_sync').select('*').eq('app_id', APP_ID).maybeSingle();
     if(error) throw error;
-    if(data && data.data){
-      state = normalizeState(data.data);
+    if(data && data.payload){
+      state = normalizeState(data.payload);
       lastCloudUpdatedAt = data.updated_at;
       lastSyncAt = Date.now();
       try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
