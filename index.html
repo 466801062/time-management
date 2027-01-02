@@ -396,6 +396,124 @@ textarea{resize:vertical;min-height:80px;line-height:1.6;}
 .rep-p { font-size: 13.5px; color: #334155; line-height: 1.6; }
 .rep-edit-area { width: 100%; min-height: 240px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.65; padding: 12px; border-radius: 10px; border: 1.5px solid #c7d2fe; background: #fff; color: #1e293b; }
 .rep-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; flex-wrap: wrap; }
+
+/* ===== 番茄钟悬浮按钮（仅待办事务页签显示） ===== */
+.pomo-fab{
+  position:fixed; right:22px; top:50%; transform:translateY(-50%);
+  width:64px; height:64px; border-radius:50%; border:none; padding:0;
+  background:linear-gradient(145deg,#8b7cf9 0%,#6247f2 48%,#4f33e8 100%);
+  box-shadow:0 10px 26px rgba(88,60,240,.45), 0 0 0 7px rgba(99,102,241,.08), 0 2px 6px rgba(30,27,75,.2);
+  cursor:pointer; z-index:45; display:none; align-items:center; justify-content:center;
+  transition:transform .18s ease, box-shadow .18s ease;
+  -webkit-tap-highlight-color:transparent; outline:none;
+}
+.pomo-fab.show{display:flex;}
+.pomo-fab:hover{transform:translateY(-50%) scale(1.07); box-shadow:0 14px 32px rgba(88,60,240,.52), 0 0 0 8px rgba(99,102,241,.1);}
+.pomo-fab:active{transform:translateY(-50%) scale(.96);}
+.pomo-fab:focus-visible{box-shadow:0 0 0 4px rgba(79,70,229,.35), 0 10px 26px rgba(88,60,240,.45);}
+.pomo-fab::before{
+  content:""; position:absolute; inset:-5px; border-radius:50%; pointer-events:none;
+  background:conic-gradient(#fbbf24 calc(var(--p,0) * 1%), rgba(148,163,184,.28) 0);
+  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+  mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+  opacity:0; transition:opacity .2s ease;
+}
+.pomo-fab.running::before{opacity:1;}
+.pomo-fab.paused::before{opacity:.4;}
+.pomo-fab.running{animation:pomoBreath 2.4s ease-in-out infinite;}
+@keyframes pomoBreath{
+  0%,100%{box-shadow:0 10px 26px rgba(88,60,240,.45), 0 0 0 7px rgba(99,102,241,.08);}
+  50%{box-shadow:0 12px 30px rgba(88,60,240,.56), 0 0 0 11px rgba(99,102,241,.13);}
+}
+.pomo-fab .pomo-ico{font-size:28px; line-height:1; pointer-events:none; filter:drop-shadow(0 2px 3px rgba(30,27,75,.25));}
+.pomo-fab .pomo-badge{
+  position:absolute; left:50%; bottom:-7px; transform:translateX(-50%);
+  background:#1e293b; color:#fff; font-size:11px; font-weight:800; letter-spacing:.3px;
+  padding:1px 7px; border-radius:99px; white-space:nowrap; display:none;
+  box-shadow:0 2px 6px rgba(15,23,42,.3); font-variant-numeric:tabular-nums; pointer-events:none;
+}
+.pomo-fab.paused .pomo-badge{background:#64748b;}
+
+.pomo-panel{
+  --pc:#4f46e5;
+  position:fixed; right:98px; top:50%; width:312px; max-height:calc(100vh - 24px); overflow-y:auto;
+  background:#fff; border-radius:20px; padding:18px 18px 16px; border:1px solid #eef0f8;
+  box-shadow:0 22px 54px rgba(15,23,42,.22), 0 4px 14px rgba(79,70,229,.12);
+  z-index:44; visibility:hidden; opacity:0; pointer-events:none;
+  transform:translateY(-50%) translateX(16px) scale(.98);
+  transition:opacity .18s ease, transform .18s ease, visibility .18s;
+}
+.pomo-panel.open{visibility:visible; opacity:1; pointer-events:auto; transform:translateY(-50%) translateX(0) scale(1);}
+.pomo-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;}
+.pomo-title{font-size:16.5px; font-weight:800; color:#1e293b; display:flex; align-items:center; gap:6px;}
+.pomo-close{
+  border:none; background:#f1f5f9; color:#64748b; width:28px; height:28px; border-radius:50%;
+  cursor:pointer; font-size:13px; display:flex; align-items:center; justify-content:center; transition:.15s; font-family:inherit;
+}
+.pomo-close:hover{background:#e2e8f0; color:#1e293b;}
+.pomo-modes{display:flex; background:#f1f5f9; border-radius:10px; padding:3px; gap:2px; margin-bottom:16px;}
+.pomo-mode{
+  flex:1; border:none; background:transparent; padding:7px 0; border-radius:8px; font-family:inherit;
+  font-size:13.5px; font-weight:700; color:#64748b; cursor:pointer; transition:.18s;
+}
+.pomo-mode:hover{color:#1e293b;}
+.pomo-mode.active{background:var(--pc); color:#fff; box-shadow:0 3px 10px rgba(15,23,42,.16);}
+.pomo-dial{position:relative; width:184px; height:184px; margin:0 auto 10px;}
+.pomo-dial svg{width:100%; height:100%; display:block;}
+.pomo-ring-track{fill:none; stroke:#eef2f7; stroke-width:8;}
+.pomo-ring-prog{
+  fill:none; stroke:var(--pc); stroke-width:8; stroke-linecap:round;
+  stroke-dasharray:339.292; stroke-dashoffset:0;
+  transform:rotate(-90deg); transform-origin:60px 60px;
+  transition:stroke-dashoffset .3s linear, stroke .2s ease;
+}
+.pomo-dial-center{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none;}
+.pomo-time{font-size:38px; font-weight:800; color:#1e293b; letter-spacing:1px; line-height:1.1; font-variant-numeric:tabular-nums;}
+.pomo-state{font-size:12.5px; color:#94a3b8; font-weight:700; margin-top:4px; letter-spacing:.5px;}
+.pomo-meta{display:flex; align-items:center; justify-content:center; gap:12px; font-size:12.5px; color:#64748b; font-weight:700; margin-bottom:12px;}
+.pomo-dots{display:inline-flex; gap:5px; align-items:center;}
+.pomo-dot{width:8px; height:8px; border-radius:50%; background:#e2e8f0; transition:.2s;}
+.pomo-dot.on{background:#ef4444; box-shadow:0 0 0 2px rgba(239,68,68,.15);}
+.pomo-task{margin-bottom:12px;}
+.pomo-task select{font-size:13px; padding:8px 10px; border-radius:9px; background:#f8fafc; font-weight:600; color:#334155;}
+.pomo-actions{display:flex; gap:8px; align-items:center; justify-content:center;}
+.pomo-actions .pomo-start-btn{flex:1; padding:10px 12px; font-size:14.5px; border-radius:10px; background:var(--pc); color:#fff; box-shadow:0 4px 12px rgba(79,70,229,.28);}
+.pomo-actions .pomo-start-btn:hover{filter:brightness(.93); background:var(--pc);}
+.pomo-actions .btn.ghost{background:#f8fafc;}
+.pomo-settings{margin-top:14px; border-top:1px dashed var(--line); padding-top:10px;}
+.pomo-settings summary{
+  font-size:12.5px; font-weight:700; color:#64748b; cursor:pointer; user-select:none;
+  list-style:none; display:flex; align-items:center; gap:4px;
+}
+.pomo-settings summary::-webkit-details-marker{display:none;}
+.pomo-settings summary::after{content:"▾"; margin-left:auto; font-size:11px; color:#94a3b8; transition:transform .2s;}
+.pomo-settings[open] summary::after{transform:rotate(180deg);}
+.pomo-set-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0 10px;}
+.pomo-set-grid label{display:flex; flex-direction:column; gap:4px; font-size:11.5px; color:#64748b; font-weight:700;}
+.pomo-set-grid input[type=number]{width:100%; padding:6px 6px; font-size:13.5px; text-align:center; border-radius:8px; font-weight:700;}
+.pomo-check{display:flex; align-items:center; gap:8px; font-size:12.5px; color:#475569; font-weight:600; margin-top:8px; cursor:pointer;}
+.pomo-tip{font-size:11.5px; color:#94a3b8; margin-top:8px; line-height:1.5;}
+
+.pomo-toast{
+  position:fixed; top:22px; left:50%; transform:translate(-50%,-16px); opacity:0; pointer-events:none;
+  background:#1e293b; color:#fff; padding:12px 20px; border-radius:12px;
+  box-shadow:0 12px 32px rgba(15,23,42,.3); z-index:300; transition:.25s ease; text-align:center;
+  max-width:calc(100vw - 32px);
+}
+.pomo-toast.show{opacity:1; transform:translate(-50%,0);}
+.pomo-toast .pt-title{font-weight:800; font-size:14.5px;}
+.pomo-toast .pt-sub{font-size:12.5px; opacity:.85; margin-top:2px;}
+
+@media(max-width:820px){
+  .pomo-fab{top:auto; right:16px; bottom:88px; width:58px; height:58px; transform:none;}
+  .pomo-fab:hover{transform:scale(1.06);}
+  .pomo-fab:active{transform:scale(.95);}
+  .pomo-panel{
+    right:12px; left:12px; top:auto; bottom:164px; width:auto;
+    max-height:calc(100vh - 184px); transform:translateY(12px) scale(.98);
+  }
+  .pomo-panel.open{transform:none;}
+}
 </style>
 </head>
 <body>
@@ -675,6 +793,59 @@ const APP_ID = "wsl_manager_v23_quadrant"; // 换页面时改成别的工具名<
 
 <div id="modalRoot"></div>
 
+<!-- ========== 番茄钟：待办事务页签右侧悬浮按钮 + 面板 ========== -->
+<button type="button" class="pomo-fab" id="pomoFab" title="番茄钟" aria-label="打开番茄钟" aria-haspopup="true">
+  <span class="pomo-ico">🍅</span>
+  <span class="pomo-badge" id="pomoBadge">25:00</span>
+</button>
+
+<div class="pomo-panel" id="pomoPanel" aria-hidden="true" role="dialog" aria-label="番茄钟">
+  <div class="pomo-head">
+    <div class="pomo-title">🍅 番茄钟</div>
+    <button type="button" class="pomo-close" id="pomoClose" title="收起" aria-label="收起番茄钟">✕</button>
+  </div>
+  <div class="pomo-modes" role="tablist" aria-label="番茄钟模式">
+    <button type="button" class="pomo-mode" data-pomo-mode="focus">专注</button>
+    <button type="button" class="pomo-mode" data-pomo-mode="short">短休息</button>
+    <button type="button" class="pomo-mode" data-pomo-mode="long">长休息</button>
+  </div>
+  <div class="pomo-dial">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle class="pomo-ring-track" cx="60" cy="60" r="54"></circle>
+      <circle class="pomo-ring-prog" id="pomoProg" cx="60" cy="60" r="54"></circle>
+    </svg>
+    <div class="pomo-dial-center">
+      <div class="pomo-time" id="pomoTime">25:00</div>
+      <div class="pomo-state" id="pomoState">准备开始</div>
+    </div>
+  </div>
+  <div class="pomo-meta">
+    <span id="pomoTodayCount">今日完成 0 个</span>
+    <span class="pomo-dots" title="本轮连续专注进度（每完成 4 个进入长休息）">
+      <span class="pomo-dot"></span><span class="pomo-dot"></span><span class="pomo-dot"></span><span class="pomo-dot"></span>
+    </span>
+  </div>
+  <div class="pomo-task">
+    <select id="pomoTask" aria-label="当前专注的事务"></select>
+  </div>
+  <div class="pomo-actions">
+    <button type="button" class="btn ghost sm" id="pomoReset" title="重置当前阶段">重置</button>
+    <button type="button" class="btn primary pomo-start-btn" id="pomoStart">▶ 开始专注</button>
+    <button type="button" class="btn ghost sm" id="pomoSkip" title="跳到下一阶段">跳过</button>
+  </div>
+  <details class="pomo-settings">
+    <summary>⚙️ 时长与提醒设置</summary>
+    <div class="pomo-set-grid">
+      <label>专注（分）<input type="number" id="pomoDurFocus" min="1" max="180" step="1"></label>
+      <label>短休息（分）<input type="number" id="pomoDurShort" min="1" max="180" step="1"></label>
+      <label>长休息（分）<input type="number" id="pomoDurLong" min="1" max="180" step="1"></label>
+    </div>
+    <label class="pomo-check"><input type="checkbox" id="pomoAutoNext"><span>阶段结束后自动开始下一阶段</span></label>
+    <label class="pomo-check"><input type="checkbox" id="pomoSound"><span>结束提示音</span></label>
+    <div class="pomo-tip">每完成 4 个专注番茄进入一次长休息；计时状态会自动保存在本机，刷新页面不丢失。</div>
+  </details>
+</div>
+
 <script>
 /* =========================================================
    0. Supabase 通用同步配置（多个 index.html 共用同一个项目 API）
@@ -891,6 +1062,7 @@ let historyDate = todayStr();
 let chartWeekStart = getMonday(todayStr());
 let editingLogId = null;
 let editingLogGoalId = null;
+let logsModalGoalId = null;   // 当前「历史记录」弹窗所属的事务 id（用于折叠后重绘）
 
 let localUpdatedAt = Number(localStorage.getItem(KEY + '_ts') || 0);
 let lastCloudUpdatedAt = '';
@@ -1955,6 +2127,8 @@ function closeModal(){
   $('#modalRoot').innerHTML = '';
   editingLogId = null;
   editingLogGoalId = null;
+  logsModalGoalId = null;
+  expandedLogWeeks.clear();
 }
 
 function openGoalModal(goalId){
@@ -2102,6 +2276,11 @@ function openCheckin(goalId){
 function openLogs(goalId){
   const g = state.goals.find(x => x.id === goalId);
   if(!g) return;
+  // 切换到另一个事务时重置折叠状态，默认只展开最近一周
+  if(logsModalGoalId !== goalId){
+    logsModalGoalId = goalId;
+    expandedLogWeeks.clear();
+  }
   const logs = [...(g.logs || [])].sort((a,b) => (b.ts || 0) - (a.ts || 0));
   if(!logs.length){
     openModal(`
@@ -2123,7 +2302,8 @@ function openLogs(goalId){
     weeks[wk].push(l);
   });
   const weekKeys = Object.keys(weeks).sort((a,b) => b.localeCompare(a));
-  if(expandedLogWeeks.size === 0 && weekKeys.length) expandedLogWeeks.add(weekKeys[0]);
+  // 默认展开最近一周；若用户已把所有周都折叠，保持折叠，点哪周展开哪周
+  if(expandedLogWeeks.size === 0 && weekKeys.length && !editingLogId) expandedLogWeeks.add(weekKeys[0]);
 
   const weeksHtml = weekKeys.map(wk => {
     const open = expandedLogWeeks.has(wk);
@@ -2175,7 +2355,7 @@ function openLogs(goalId){
 
   openModal(`
     <h3>历史记录 · ${esc(g.name)}</h3>
-    <div style="max-height:60vh; overflow-y:auto; padding-right:4px;">
+    <div id="logsScrollBox" style="max-height:60vh; overflow-y:auto; padding-right:4px;">
       ${weeksHtml}
     </div>
     <div class="modal-actions">
@@ -2196,6 +2376,7 @@ function switchTab(tab){
   $('#btnNewGoal').style.display = isGoals ? 'inline-block' : 'none';
   $('#btnTodayCheckin').style.display = isGoals ? 'inline-block' : 'none';
   $('#btnToggleCompleted').style.display = isGoals ? 'inline-block' : 'none';
+  updatePomodoroVisibility(tab);
 
   if(isGoals){
     showChart = false;
@@ -2293,8 +2474,20 @@ document.addEventListener('click', e => {
     renderKanban();
   } else if(act === 'toggle-log-week'){
     const wk = actEl.dataset.week;
-    if(expandedLogWeeks.has(wk)) expandedLogWeeks.delete(wk); else expandedLogWeeks.add(wk);
-    if(editingLogGoalId) openLogs(editingLogGoalId);
+    const willOpen = !expandedLogWeeks.has(wk);
+    if(willOpen) expandedLogWeeks.add(wk); else expandedLogWeeks.delete(wk);
+    if(editingLogId && logsModalGoalId){
+      // 正在编辑时需重绘弹窗，保留滚动位置
+      const box = $('#logsScrollBox');
+      const top = box ? box.scrollTop : 0;
+      openLogs(logsModalGoalId);
+      const newBox = $('#logsScrollBox');
+      if(newBox) newBox.scrollTop = top;
+    } else {
+      // 直接切换该周的展开状态，无需重绘，避免弹窗滚动位置跳动
+      const group = actEl.closest('.log-week-group');
+      if(group) group.classList.toggle('open', willOpen);
+    }
   } else if(act === 'toggle-report'){
     const wk = actEl.dataset.week;
     if(editingReportWeek === wk) return;
@@ -2340,12 +2533,18 @@ document.addEventListener('click', e => {
       renderReportList();
     }
   } else if(act === 'edit-log'){
-    editingLogId = id;
     const found = state.goals.find(g => (g.logs||[]).some(l => l.id === id));
-    if(found){ editingLogGoalId = found.id; openLogs(found.id); }
+    if(found){
+      editingLogId = id;
+      editingLogGoalId = found.id;
+      const log = found.logs.find(l => l.id === id);
+      if(log) expandedLogWeeks.add(getMonday(log.date));
+      openLogs(found.id);
+    }
   } else if(act === 'cancel-edit-log'){
     editingLogId = null;
-    if(editingLogGoalId) openLogs(editingLogGoalId);
+    editingLogGoalId = null;
+    if(logsModalGoalId) openLogs(logsModalGoalId);
   } else if(act === 'save-edit-log'){
     const goal = state.goals.find(g => (g.logs||[]).some(l => l.id === id));
     if(!goal) return;
@@ -2358,6 +2557,7 @@ document.addEventListener('click', e => {
     log.recall = $('#ed-recall').value.trim();
     save();
     editingLogId = null;
+    editingLogGoalId = null;
     openLogs(goal.id);
     render();
   } else if(act === 'del-log'){
@@ -2586,8 +2786,424 @@ async function pullFromCloud(){
 if($('#btnSyncNow')) $('#btnSyncNow').addEventListener('click', () => pullFromCloud());
 if($('#btnPushCloud')) $('#btnPushCloud').addEventListener('click', () => pushToCloud(true));
 
+/* =========================================================
+   12. 番茄钟（待办事务页签右侧悬浮按钮）
+   - 独立保存在 localStorage，不随云同步数据覆盖
+   ========================================================= */
+const POMO_KEY = 'wsl_pomodoro_v1';
+const POMO_MODES = {
+  focus: { name: '专注',   color: '#4f46e5' },
+  short: { name: '短休息', color: '#10b981' },
+  long:  { name: '长休息', color: '#0ea5e9' }
+};
+const POMO_DEFAULT_DURATIONS = { focus: 25, short: 5, long: 15 };
+const POMO_RING_C = 2 * Math.PI * 54;   // 与 SVG 圆环 r=54 对应
+let pomo = {
+  mode: 'focus',
+  running: false,
+  endAt: 0,
+  remaining: 25 * 60,
+  durations: { ...POMO_DEFAULT_DURATIONS },
+  autoNext: false,
+  sound: true,
+  round: 0,
+  todayCount: 0,
+  todayDate: todayStr(),
+  taskId: ''
+};
+let pomoOpen = false;
+let pomoAudioCtx = null;
+let pomoLastShownSec = -1;
+let pomoToastTimer = null;
+let pomoTaskSig = null;
+
+function pomoClampMin(v, def){
+  const n = parseInt(v, 10);
+  if(!Number.isFinite(n)) return def;
+  return Math.min(180, Math.max(1, n));
+}
+function pomoDurationSec(mode){
+  return pomoClampMin(pomo.durations[mode], POMO_DEFAULT_DURATIONS[mode]) * 60;
+}
+function pomoRemainSec(){
+  if(pomo.running) return Math.max(0, Math.ceil((pomo.endAt - Date.now()) / 1000));
+  return Math.max(0, Math.round(pomo.remaining));
+}
+function pomoFmt(sec){
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+function pomoSave(){
+  try{ localStorage.setItem(POMO_KEY, JSON.stringify(pomo)); }catch(e){}
+}
+function pomoLoad(){
+  try{
+    const raw = localStorage.getItem(POMO_KEY);
+    if(raw){
+      const p = JSON.parse(raw) || {};
+      pomo.mode = POMO_MODES[p.mode] ? p.mode : 'focus';
+      pomo.running = !!p.running;
+      pomo.endAt = Number(p.endAt) || 0;
+      pomo.durations = {
+        focus: pomoClampMin(p.durations && p.durations.focus, 25),
+        short: pomoClampMin(p.durations && p.durations.short, 5),
+        long:  pomoClampMin(p.durations && p.durations.long, 15)
+      };
+      const savedRem = Number(p.remaining);
+      pomo.remaining = Number.isFinite(savedRem) ? Math.max(0, Math.round(savedRem)) : pomoDurationSec(pomo.mode);
+      pomo.autoNext = !!p.autoNext;
+      pomo.sound = p.sound !== false;
+      pomo.round = Math.max(0, Number(p.round) || 0);
+      pomo.todayCount = Math.max(0, Number(p.todayCount) || 0);
+      pomo.todayDate = p.todayDate || todayStr();
+      pomo.taskId = typeof p.taskId === 'string' ? p.taskId : '';
+    }
+  }catch(e){ console.warn('读取番茄钟数据失败', e); }
+  if(pomo.todayDate !== todayStr()){
+    pomo.todayDate = todayStr();
+    pomo.todayCount = 0;
+    pomo.round = 0;
+  }
+  if(pomo.running && !pomo.endAt) pomo.running = false;
+  if(!pomo.running){
+    const total = pomoDurationSec(pomo.mode);
+    if(!(pomo.remaining >= 0) || pomo.remaining > total) pomo.remaining = total;
+  }
+}
+
+function pomoEnsureAudio(){
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return null;
+    if(!pomoAudioCtx) pomoAudioCtx = new AC();
+    if(pomoAudioCtx.state === 'suspended') pomoAudioCtx.resume();
+    return pomoAudioCtx;
+  }catch(e){ return null; }
+}
+function pomoBeep(){
+  if(!pomo.sound) return;
+  const ctx = pomoEnsureAudio();
+  if(!ctx) return;
+  try{
+    const base = ctx.currentTime + 0.03;
+    [0, 0.26, 0.52].forEach((t, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(i === 2 ? 1046.5 : 783.99, base + t);
+      gain.gain.setValueAtTime(0.0001, base + t);
+      gain.gain.exponentialRampToValueAtTime(0.28, base + t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, base + t + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(base + t);
+      osc.stop(base + t + 0.26);
+    });
+  }catch(e){}
+}
+function pomoToast(title, sub){
+  let el = document.getElementById('pomoToast');
+  if(!el){
+    el = document.createElement('div');
+    el.id = 'pomoToast';
+    el.className = 'pomo-toast';
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<div class="pt-title">${esc(title)}</div>${sub ? `<div class="pt-sub">${esc(sub)}</div>` : ''}`;
+  el.classList.add('show');
+  if(pomoToastTimer) clearTimeout(pomoToastTimer);
+  pomoToastTimer = setTimeout(() => el.classList.remove('show'), 5200);
+}
+function pomoNotify(title, sub){
+  pomoBeep();
+  pomoToast(title, sub);
+  try{
+    if('Notification' in window && Notification.permission === 'granted'){
+      new Notification(title, { body: sub, tag: 'quadrant-pomodoro' });
+    }
+  }catch(e){}
+}
+
+function pomoSyncTaskSelect(){
+  const sel = $('#pomoTask');
+  if(!sel) return;
+  const active = state.goals.filter(g => !g.completed);
+  if(pomo.taskId && !active.some(g => g.id === pomo.taskId)){
+    pomo.taskId = '';
+    pomoSave();
+  }
+  const sig = active.map(g => g.id + ':' + g.name).join('|');
+  if(sig === pomoTaskSig){
+    if(sel.value !== pomo.taskId) sel.value = pomo.taskId;
+    return;
+  }
+  pomoTaskSig = sig;
+  sel.innerHTML = `<option value="">🎯 不指定事务（自由专注）</option>` + active.map(g => {
+    const cat = CAT_MAP[g.category] || CAT_MAP.other;
+    return `<option value="${g.id}">${cat.icon} ${esc(g.name)}</option>`;
+  }).join('');
+  sel.value = pomo.taskId;
+  if(sel.value !== pomo.taskId) pomo.taskId = '';
+}
+
+function pomoRender(){
+  const panel = $('#pomoPanel');
+  const fab = $('#pomoFab');
+  if(!panel || !fab) return;
+
+  const total = pomoDurationSec(pomo.mode);
+  const rem = pomoRemainSec();
+  pomoLastShownSec = pomo.running ? rem : -1;
+
+  const info = POMO_MODES[pomo.mode];
+  panel.style.setProperty('--pc', info.color);
+
+  const timeEl = $('#pomoTime');
+  const stateEl = $('#pomoState');
+  if(timeEl) timeEl.textContent = pomoFmt(rem);
+  if(stateEl){
+    stateEl.textContent = pomo.running
+      ? (pomo.mode === 'focus' ? '专注中…' : '休息中…')
+      : (rem <= 0 ? '已完成' : (rem < total ? '已暂停' : '准备开始'));
+  }
+
+  const prog = $('#pomoProg');
+  if(prog){
+    const ratio = total > 0 ? Math.min(1, Math.max(0, rem / total)) : 0;
+    prog.style.strokeDasharray = String(POMO_RING_C);
+    prog.style.strokeDashoffset = String(POMO_RING_C * (1 - ratio));
+  }
+
+  $$('.pomo-mode').forEach(b => b.classList.toggle('active', b.dataset.pomoMode === pomo.mode));
+
+  const startBtn = $('#pomoStart');
+  if(startBtn){
+    startBtn.textContent = pomo.running
+      ? '⏸ 暂停'
+      : (rem < total && rem > 0 ? '▶ 继续' : (pomo.mode === 'focus' ? '▶ 开始专注' : '▶ 开始休息'));
+  }
+
+  const cntEl = $('#pomoTodayCount');
+  if(cntEl) cntEl.textContent = `今日完成 ${pomo.todayCount} 个`;
+
+  const filledDots = (pomo.round > 0 && pomo.round % 4 === 0) ? 4 : (pomo.round % 4);
+  $$('.pomo-dot').forEach((d, i) => d.classList.toggle('on', i < filledDots));
+
+  // 悬浮按钮：进度环 + 倒计时角标
+  const active = pomo.running || (rem < total && rem > 0);
+  fab.classList.toggle('running', pomo.running);
+  fab.classList.toggle('paused', !pomo.running && rem < total && rem > 0);
+  fab.style.setProperty('--p', total > 0 ? ((1 - rem / total) * 100).toFixed(1) : '0');
+  const badge = $('#pomoBadge');
+  if(badge){
+    badge.textContent = pomoFmt(rem);
+    badge.style.display = active ? 'block' : 'none';
+  }
+  fab.title = pomo.running
+    ? `番茄钟 · ${pomo.mode === 'focus' ? '专注' : '休息'}中，剩余 ${pomoFmt(rem)}`
+    : `番茄钟${active ? '（已暂停）' : ''}`;
+
+  // 设置项回填
+  const df = $('#pomoDurFocus'), ds = $('#pomoDurShort'), dl = $('#pomoDurLong');
+  if(df) df.value = pomo.durations.focus;
+  if(ds) ds.value = pomo.durations.short;
+  if(dl) dl.value = pomo.durations.long;
+  const an = $('#pomoAutoNext'); if(an) an.checked = pomo.autoNext;
+  const sd = $('#pomoSound'); if(sd) sd.checked = pomo.sound;
+
+  pomoSyncTaskSelect();
+}
+
+function pomoStart(){
+  const total = pomoDurationSec(pomo.mode);
+  if(pomo.remaining <= 0 || pomo.remaining > total) pomo.remaining = total;
+  pomo.running = true;
+  pomo.endAt = Date.now() + pomo.remaining * 1000;
+  pomoEnsureAudio();
+  try{
+    if('Notification' in window && Notification.permission === 'default'){
+      const r = Notification.requestPermission();
+      if(r && r.catch) r.catch(() => {});
+    }
+  }catch(e){}
+}
+function pomoToggle(){
+  if(pomo.running){
+    pomo.remaining = pomoRemainSec();
+    pomo.running = false;
+    pomo.endAt = 0;
+  } else {
+    if(pomo.remaining <= 0) pomo.remaining = pomoDurationSec(pomo.mode);
+    pomoStart();
+  }
+  pomoSave();
+  pomoRender();
+}
+function pomoReset(){
+  pomo.running = false;
+  pomo.endAt = 0;
+  pomo.remaining = pomoDurationSec(pomo.mode);
+  pomoSave();
+  pomoRender();
+}
+function pomoSwitchMode(mode){
+  if(!POMO_MODES[mode] || mode === pomo.mode) return;
+  const inProgress = pomo.running || (pomo.remaining > 0 && pomo.remaining < pomoDurationSec(pomo.mode));
+  if(inProgress && !confirm('当前计时尚未结束，切换模式会重置本轮计时，确定切换吗？')) return;
+  pomo.mode = mode;
+  pomo.running = false;
+  pomo.endAt = 0;
+  pomo.remaining = pomoDurationSec(mode);
+  pomoSave();
+  pomoRender();
+}
+function pomoSkip(){
+  const next = pomo.mode === 'focus' ? 'short' : 'focus';
+  pomo.mode = next;
+  pomo.running = false;
+  pomo.endAt = 0;
+  pomo.remaining = pomoDurationSec(next);
+  pomoSave();
+  pomoRender();
+}
+function pomoComplete(silent){
+  const finished = pomo.mode;
+  pomo.running = false;
+  pomo.endAt = 0;
+  pomo.remaining = 0;
+  let nextMode = 'focus';
+  let title = '', sub = '';
+  if(finished === 'focus'){
+    pomo.todayCount++;
+    pomo.round++;
+    pomoSave();   // 先保存计数，避免后续异常导致丢失
+    nextMode = (pomo.round % 4 === 0) ? 'long' : 'short';
+    title = '🍅 专注完成！';
+    sub = nextMode === 'long'
+      ? '已连续完成 4 个番茄钟，去长休息一下吧～'
+      : `干得漂亮，休息 ${pomoClampMin(pomo.durations.short, 5)} 分钟再继续～`;
+  } else {
+    title = '⏰ 休息结束';
+    sub = '准备好了吗？开始下一个番茄钟吧！';
+  }
+  pomo.mode = nextMode;
+  pomo.remaining = pomoDurationSec(nextMode);
+  pomo.todayDate = todayStr();
+  if(pomo.autoNext){
+    pomo.running = true;
+    pomo.endAt = Date.now() + pomo.remaining * 1000;
+  }
+  pomoSave();
+  pomoRender();
+  if(!silent) pomoNotify(title, sub);
+}
+function pomoTick(){
+  if(pomo.todayDate !== todayStr()){
+    pomo.todayDate = todayStr();
+    pomo.todayCount = 0;
+    pomo.round = 0;
+    pomoSave();
+    pomoRender();
+  }
+  if(!pomo.running) return;
+  const rem = pomoRemainSec();
+  if(rem <= 0){ pomoComplete(false); return; }
+  if(rem !== pomoLastShownSec){ pomoRender(); }
+}
+function pomoSetOpen(open){
+  pomoOpen = !!open;
+  const panel = $('#pomoPanel');
+  if(!panel) return;
+  panel.classList.toggle('open', pomoOpen);
+  panel.setAttribute('aria-hidden', pomoOpen ? 'false' : 'true');
+  if(pomoOpen){
+    pomoTaskSig = null;
+    pomoRender();
+  }
+}
+function updatePomodoroVisibility(tab){
+  const fab = $('#pomoFab');
+  if(!fab) return;
+  const show = tab === 'goals';
+  fab.classList.toggle('show', show);
+  if(!show && pomoOpen) pomoSetOpen(false);
+}
+function initPomodoro(){
+  pomoLoad();
+  const fab = $('#pomoFab');
+  if(!fab) return;
+
+  fab.addEventListener('click', e => {
+    e.stopPropagation();
+    pomoSetOpen(!pomoOpen);
+  });
+  const closeBtn = $('#pomoClose');
+  if(closeBtn) closeBtn.addEventListener('click', () => pomoSetOpen(false));
+  const startBtn = $('#pomoStart');
+  if(startBtn) startBtn.addEventListener('click', pomoToggle);
+  const resetBtn = $('#pomoReset');
+  if(resetBtn) resetBtn.addEventListener('click', pomoReset);
+  const skipBtn = $('#pomoSkip');
+  if(skipBtn) skipBtn.addEventListener('click', pomoSkip);
+  $$('.pomo-mode').forEach(btn => btn.addEventListener('click', () => pomoSwitchMode(btn.dataset.pomoMode)));
+
+  const taskSel = $('#pomoTask');
+  if(taskSel) taskSel.addEventListener('change', e => {
+    pomo.taskId = e.target.value || '';
+    pomoSave();
+  });
+
+  const bindDur = (sel, key) => {
+    const el = $(sel);
+    if(!el) return;
+    el.addEventListener('change', () => {
+      pomo.durations[key] = pomoClampMin(el.value, POMO_DEFAULT_DURATIONS[key]);
+      el.value = pomo.durations[key];
+      if(!pomo.running){
+        pomo.remaining = pomoDurationSec(pomo.mode);
+        pomo.endAt = 0;
+      }
+      pomoSave();
+      pomoRender();
+    });
+  };
+  bindDur('#pomoDurFocus', 'focus');
+  bindDur('#pomoDurShort', 'short');
+  bindDur('#pomoDurLong', 'long');
+
+  const autoNextEl = $('#pomoAutoNext');
+  if(autoNextEl) autoNextEl.addEventListener('change', e => { pomo.autoNext = e.target.checked; pomoSave(); });
+  const soundEl = $('#pomoSound');
+  if(soundEl) soundEl.addEventListener('change', e => {
+    pomo.sound = e.target.checked;
+    if(pomo.sound){ pomoEnsureAudio(); pomoBeep(); }
+    pomoSave();
+  });
+
+  // 点击面板与按钮之外的区域 / 按 Esc 收起面板
+  document.addEventListener('click', e => {
+    if(!pomoOpen) return;
+    if(e.target.closest('#pomoPanel') || e.target.closest('#pomoFab')) return;
+    pomoSetOpen(false);
+  });
+  document.addEventListener('keydown', e => {
+    if(e.key === 'Escape' && pomoOpen) pomoSetOpen(false);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if(!document.hidden){ pomoTick(); pomoRender(); }
+  });
+
+  const activePanel = document.querySelector('.tab-panel.active');
+  updatePomodoroVisibility(activePanel && activePanel.id === 'panel-goals' ? 'goals' : '');
+  pomoRender();
+  // 刷新页面后若计时已到期，静默结算并进入下一阶段
+  if(pomo.running && pomoRemainSec() <= 0) pomoComplete(true);
+  setInterval(pomoTick, 250);
+}
+
 /* 页面初次渲染 */
 render();
+initPomodoro();
 /* ===== 修复：首次打开待办事务页时顶部三个按钮不显示 ===== */
 (function ensureTopbarButtonsOnFirstLoad(){
   const activeNav = document.querySelector('#nav .nav-item.active');
